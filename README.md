@@ -21,9 +21,8 @@ Tujuan utama dari tugas akhir kolaborasi ini adalah untuk melatih mahasiswa dala
 
 | No | Nama Lengkap | NRP | Peran / Fitur yang Dikerjakan (Detail) |
 | :--- | :--- | :--- | :--- |
-| 1 | `[Nama Anggota 1]` | `[NRP 1]` | `[Tuliskan detail fitur yang dikerjakan]` |
-| 2 | `[Nama Anggota 2]` | `[NRP 2]` | `[Tuliskan detail fitur yang dikerjakan]` |
-| 3 | `[Nama Anggota 3]` | `[NRP 3]` | `[Tuliskan detail fitur yang dikerjakan]` |
+| 1 | Theodore Edbert Suryo | 2572002 | 1. ERD<br>2. Use Case |
+| 2 | Silalahi, Lorenzo Julio Pardamean | 2572027 | 1. Ide utama dan gambaran<br>2. Rumus prediksi untuk AI Agent<br>3. Class Diagram |
 
 ---
 
