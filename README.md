@@ -81,7 +81,7 @@ Berikut adalah daftar tautan untuk dokumentasi, desain, dan pengembangan proyek 
 
 ### Dokumen & Laporan
 
-- **Proposal Proyek:** `To be uploaded`
+- **Proposal Proyek:** `https://docs.google.com/document/d/1HWJhGe0wDghA65aofOxTo-xn_z0CcZqqkMaYwUY_78c/edit?usp=sharing`
 - **Laporan Akhir RPL (ERD, Use Case, Class Diagram, dll.):** `To be uploaded`
 - **Dokumen Spesifikasi / Catatan Tambahan:** `To be uploaded`
 
