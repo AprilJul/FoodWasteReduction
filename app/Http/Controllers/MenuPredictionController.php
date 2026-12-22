@@ -19,7 +19,7 @@ class MenuPredictionController extends Controller
             'tanggal' => ['required', 'date', 'after_or_equal:today'], 'alpha' => ['required', 'numeric', 'gt:0', 'lte:1'],
         ]);
         $menu = DB::table('menus')->where('menu_id', $menuId)->where('status_aktif', true)->first();
-        abort_unless($menu, 404, 'Menu tidak ditemukan atau tidak aktif.');
+        abort_unless($menu !== null, 404, 'Menu tidak ditemukan atau tidak aktif.');
 
         $target = CarbonImmutable::parse($data['tanggal']);
         $start = $target->subDays(55)->startOfDay();
@@ -62,14 +62,16 @@ class MenuPredictionController extends Controller
             'ingredient_requirements' => $this->ingredientRequirements($menuId, $prediction)], 201);
     }
 
+    /** @return array<int, array{ingredient_id: string, nama_bahan: string, jumlah: float, satuan: string}> */
     public function ingredientRequirements(string $menuId, ?float $predictedServings = null): array
     {
         $prediction = $predictedServings ?? (float) DB::table('menu_predictions')->where('menu_id', $menuId)->orderByDesc('tanggal_prediksi')->value('prediksi_porsi');
 
         return DB::table('recipe_details')->join('ingredients', 'ingredients.ingredient_id', '=', 'recipe_details.ingredient_id')
             ->where('recipe_details.menu_id', $menuId)->get(['recipe_details.ingredient_id', 'ingredients.nama_bahan', 'ingredients.satuan', 'ingredients.faktor_susut', 'recipe_details.jumlah_per_porsi'])
-            ->map(fn ($recipe) => ['ingredient_id' => $recipe->ingredient_id, 'nama_bahan' => $recipe->nama_bahan,
-                'jumlah' => $prediction * (float) $recipe->jumlah_per_porsi * (1 + (float) $recipe->faktor_susut), 'satuan' => $recipe->satuan])->all();
+            ->map(fn ($recipe) => ['ingredient_id' => (string) $recipe->ingredient_id, 'nama_bahan' => (string) $recipe->nama_bahan,
+                'jumlah' => $prediction * (float) $recipe->jumlah_per_porsi * (1 + (float) $recipe->faktor_susut), 'satuan' => (string) $recipe->satuan])
+            ->values()->all();
     }
 
     public function mape(Request $request, string $predictionId): JsonResponse

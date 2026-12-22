@@ -39,8 +39,12 @@ export function AppSidebar() {
     const { auth } = usePage().props;
     const role = auth.user.role ?? 'KASIR';
     const allowedItems = mainNavItems.filter((item) => {
-        if (item.href === '/inventory') return ['KITCHEN_STAFF', 'PURCHASING_STAFF', 'MANAGER'].includes(role);
-        if (item.href === '/purchasing' || item.href === '/forecasts') return ['PURCHASING_STAFF', 'MANAGER'].includes(role);
+        if (item.href === '/inventory')
+            return ['KITCHEN_STAFF', 'PURCHASING_STAFF', 'MANAGER'].includes(
+                role,
+            );
+        if (item.href === '/purchasing' || item.href === '/forecasts')
+            return ['PURCHASING_STAFF', 'MANAGER'].includes(role);
 
         return true;
     });

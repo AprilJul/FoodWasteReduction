@@ -34,7 +34,10 @@ class PurchaseController extends Controller
                 $plan = DB::table('purchase_plans')->where('id', $data['purchase_plan_id'])->lockForUpdate()->firstOrFail();
                 abort_unless($plan->status === 'DISETUJUI', 422, 'Pembelian hanya dapat dicatat dari purchase plan yang disetujui.');
             }
-            $total = collect($data['details'])->sum(fn ($line) => (float) ($line['harga_satuan'] ?? 0) * (float) $line['jumlah']);
+            $total = 0.0;
+            foreach ($data['details'] as $line) {
+                $total += (float) ($line['harga_satuan'] ?? 0) * (float) $line['jumlah'];
+            }
             DB::table('purchases')->insert([
                 'purchase_id' => $data['purchase_id'], 'supplier_id' => $data['supplier_id'],
                 'purchase_plan_id' => $data['purchase_plan_id'] ?? null, 'tanggal_pembelian' => $data['tanggal_pembelian'],

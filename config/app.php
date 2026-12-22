@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'frs_demo_password' => env('FRS_DEMO_PASSWORD', 'FoodWasteDemo2026!'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

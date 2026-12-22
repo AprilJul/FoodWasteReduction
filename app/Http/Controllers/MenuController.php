@@ -46,7 +46,7 @@ class MenuController extends Controller
     {
         abort_unless($request->user()->hasRole(Role::MANAGER), 403);
         $deleted = DB::table('menus')->where('menu_id', $menuId)->delete();
-        abort_unless($deleted, 404);
+        abort_unless($deleted > 0, 404);
 
         return response()->json(status: 204);
     }

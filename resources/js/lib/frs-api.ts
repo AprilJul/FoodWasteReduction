@@ -1,4 +1,7 @@
-export type ApiFailure = Error & { status?: number; errors?: Record<string, string[]> };
+export type ApiFailure = Error & {
+    status?: number;
+    errors?: Record<string, string[]>;
+};
 
 function csrfToken(): string | undefined {
     const token = document.cookie
@@ -9,7 +12,10 @@ function csrfToken(): string | undefined {
     return token ? decodeURIComponent(token) : undefined;
 }
 
-export async function frsApi<T>(url: string, init: RequestInit = {}): Promise<T> {
+export async function frsApi<T>(
+    url: string,
+    init: RequestInit = {},
+): Promise<T> {
     const headers = new Headers(init.headers);
     headers.set('Accept', 'application/json');
     headers.set('X-Requested-With', 'XMLHttpRequest');
@@ -18,7 +24,11 @@ export async function frsApi<T>(url: string, init: RequestInit = {}): Promise<T>
     const token = csrfToken();
     if (token) headers.set('X-XSRF-TOKEN', token);
 
-    const response = await fetch(url, { ...init, headers, credentials: 'same-origin' });
+    const response = await fetch(url, {
+        ...init,
+        headers,
+        credentials: 'same-origin',
+    });
     if (response.status === 204) return undefined as T;
 
     const payload = (await response.json().catch(() => ({}))) as {
@@ -26,7 +36,9 @@ export async function frsApi<T>(url: string, init: RequestInit = {}): Promise<T>
         errors?: Record<string, string[]>;
     };
     if (!response.ok) {
-        const error = new Error(payload.message || `Permintaan gagal (${response.status}).`) as ApiFailure;
+        const error = new Error(
+            payload.message || `Permintaan gagal (${response.status}).`,
+        ) as ApiFailure;
         error.status = response.status;
         error.errors = payload.errors;
         throw error;
@@ -53,5 +65,7 @@ export function errorMessage(error: unknown): string {
         if (first) return first;
     }
 
-    return error instanceof Error ? error.message : 'Terjadi kesalahan. Silakan coba lagi.';
+    return error instanceof Error
+        ? error.message
+        : 'Terjadi kesalahan. Silakan coba lagi.';
 }
