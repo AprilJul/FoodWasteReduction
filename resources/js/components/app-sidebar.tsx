@@ -1,7 +1,13 @@
-import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import {
+    Boxes,
+    ClipboardList,
+    LayoutGrid,
+    LineChart,
+    ShoppingBasket,
+    Utensils,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -22,22 +28,23 @@ const mainNavItems: NavItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
     },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
+    { title: 'Menu dan resep', href: '/menus', icon: Utensils },
+    { title: 'Pesanan', href: '/orders', icon: ClipboardList },
+    { title: 'Persediaan', href: '/inventory', icon: Boxes },
+    { title: 'Pembelian', href: '/purchasing', icon: ShoppingBasket },
+    { title: 'Prediksi', href: '/forecasts', icon: LineChart },
 ];
 
 export function AppSidebar() {
+    const { auth } = usePage().props;
+    const role = auth.user.role ?? 'KASIR';
+    const allowedItems = mainNavItems.filter((item) => {
+        if (item.href === '/inventory') return ['KITCHEN_STAFF', 'PURCHASING_STAFF', 'MANAGER'].includes(role);
+        if (item.href === '/purchasing' || item.href === '/forecasts') return ['PURCHASING_STAFF', 'MANAGER'].includes(role);
+
+        return true;
+    });
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -53,11 +60,10 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain items={allowedItems} />
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

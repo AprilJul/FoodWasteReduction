@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -46,5 +47,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    public function hasRole(Role|string $role): bool
+    {
+        $expected = $role instanceof Role ? $role->value : strtoupper(str_replace(' ', '_', $role));
+
+        return strtoupper(str_replace(' ', '_', (string) $this->role)) === $expected;
     }
 }

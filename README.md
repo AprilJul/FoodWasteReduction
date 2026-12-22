@@ -1,101 +1,65 @@
-# Project Kolaborasi Perangkat Lunak
+# FoodWaste Reduction System (FRS)
 
-**Rekayasa Perangkat Lunak (RPL) & Paradigma Pemrograman (PP)**  
-Program Sarjana Teknik Informatika — Fakultas Teknologi dan Rekayasa Cerdas  
-Universitas Kristen Maranatha
+FRS membantu restoran skala kecil dan menengah merencanakan bahan baku dari data penjualan, resep, dan persediaan. Sistem mencatat menu dan resep, pesanan, batch stok, pembelian, rekomendasi, prediksi menu, serta food waste.
 
----
+## Teknologi
 
-## Kata Pengantar & Tujuan Proyek
+- Laravel 13, PHP 8.4.1+
+- React, TypeScript, Inertia, Tailwind CSS
+- PostgreSQL (konfigurasi proyek saat ini), MySQL, atau SQLite
 
-Proyek ini merupakan **Project Kolaborasi Perangkat Lunak** yang menggabungkan dua mata kuliah, yaitu **Rekayasa Perangkat Lunak (RPL)** dan **Paradigma Pemrograman (PP)**.
+## Menjalankan aplikasi
 
-Tujuan utama dari tugas akhir kolaborasi ini adalah untuk melatih mahasiswa dalam merancang sekaligus mengimplementasikan suatu sistem perangkat lunak secara utuh dan terintegrasi:
+### Prasyarat
 
-- **Dari sisi Rekayasa Perangkat Lunak (RPL):** Mampu menganalisis kebutuhan bisnis, merancang arsitektur sistem, memodelkan basis data (ERD), serta mendokumentasikan kebutuhan dan alur sistem (Use Case, Use Case Diagram, Class Diagram, dan Sequence Diagram).
-- **Dari sisi Paradigma Pemrograman (PP):** Mampu menerjemahkan rancangan RPL menjadi implementasi kode nyata yang menerapkan paradigma pemrograman yang tepat, prinsip _Separation of Concern_ (SoC), struktur program yang bersih, serta kualitas kode dan _maintainability_ yang baik.
+- PHP 8.4.1 atau lebih baru dengan PDO driver untuk database yang dipakai, Composer, Node.js, dan npm.
+- Windows: Laragon menyediakan PHP dan Composer. Pilih PHP 8.4 di Laragon, lalu pastikan folder PHP dan Composer sudah ada di `PATH`. Tutup dan buka lagi terminal setelah mengubah `PATH`.
 
----
+### Setup pertama (PowerShell)
 
-## Informasi Tim & Pembagian Kerja
+```powershell
+composer install
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if ((Select-String -Path .env -Pattern '^DB_CONNECTION=sqlite$' -Quiet) -and -not (Test-Path database/database.sqlite)) { New-Item -ItemType File database/database.sqlite }
+php artisan key:generate
+php artisan migrate
+npm.cmd install
+```
 
-> _Catatan: Tim beranggotakan 1–3 orang dalam 1 kelas yang sama pada salah satu mata kuliah terkait. Anggota tim tidak diizinkan pindah ke tim lain setelah proposal diserahkan._
+Pertahankan pengaturan database yang sudah ada di `.env`. Konfigurasi proyek ini memakai PostgreSQL; pastikan layanan PostgreSQL berjalan dan database serta kredensial pada `.env` tersedia. Contoh `.env.example` memakai SQLite. Buat `APP_KEY` hanya pada setup pertama atau jika nilainya masih kosong.
 
-| No  | Nama Lengkap                      | NRP     | Peran / Fitur yang Dikerjakan (Detail)                                            |
-| :-- | :-------------------------------- | :------ | :-------------------------------------------------------------------------------- |
-| 1   | Theodore Edbert Suryo             | 2572002 | 1. ERD<br>2. Use Case<br>3. Struktur Database                                     |
-| 2   | Silalahi, Lorenzo Julio Pardamean | 2572027 | 1. Ide utama dan gambaran<br>2. Rumus prediksi untuk AI Agent<br>3. Class Diagram |
+### Jalankan aplikasi
 
----
+Buka dua terminal dari folder project:
 
-## Ketentuan & Rincian Tugas (Berdasarkan Panduan Proyek)
+```powershell
+# Terminal 1: Laravel
+php artisan serve
+```
 
-### 1. Pembentukan Tim
+```powershell
+# Terminal 2: Vite dan React
+npm.cmd run dev
+```
 
-- Tim terdiri dari **1–3 orang** yang berada dalam **1 kelas yang sama** pada salah satu mata kuliah terkait.
-- Anggota tim **tidak diizinkan** untuk pindah ke tim lain setelah proposal pengerjaan diserahkan.
-- Tim wajib mencantumkan **pembagian kerja secara mendetail** mengenai fitur-fitur yang dikerjakan untuk masing-masing anggota.
+Buka `http://127.0.0.1:8000`. Untuk build asset produksi, jalankan `npm.cmd run build`.
 
-### 2. Pemilihan Proyek Perangkat Lunak
+Registrasi memakai Laravel Fortify dan meminta verifikasi email sebelum fitur operasional bisa dipakai. Konfigurasi mail lokal memakai driver `log` (tidak mengirim email dan tidak memakai API key); tautan verifikasi dicatat di `storage/logs/laravel.log`. Untuk email sungguhan, atur `MAIL_MAILER=smtp` beserta host, port, username, password, dan alamat pengirim dari penyedia email di `.env`, lalu jalankan `php artisan config:clear`.
 
-Memilih **1 proyek perangkat lunak** untuk dikerjakan sebagai proyek akhir kedua mata kuliah terkait:
+Untuk pemeriksaan lokal, jalankan `php artisan db:seed`. Seeder hanya berjalan pada environment `local` dan membuat empat akun terverifikasi: `manager@frs.local`, `kasir@frs.local`, `kitchen@frs.local`, dan `purchasing@frs.local`. Password default semuanya `FoodWasteDemo2026!`; sebelum dipakai di jaringan bersama, ubah nilai `FRS_DEMO_PASSWORD` di `.env` lalu jalankan seeder lagi. Akun yang dibuat melalui halaman registrasi tetap ber-role `KASIR` dan mengikuti alur verifikasi email.
 
-- **Contoh proyek yang dapat digunakan:** Sistem Reservasi Klinik, Sistem Manajemen Perpustakaan, Sistem Peminjaman Inventaris, Sistem E-Commerce Sederhana, Sistem Akademik, Sistem Event Management.
-- **Contoh ide proyek yang tidak dapat digunakan:** Aplikasi Kalkulator, To-Do List, CRUD data tanpa ada proses bisnis yang jelas.
+## Model data
 
-### 3. Aturan & Kriteria Teknis Proyek
+Skema ERD proposal memiliki 13 entitas: `menus`, `ingredients`, `recipe_details`, `orders`, `order_details`, `menu_predictions`, `inventory_batches`, `suppliers`, `purchases`, `purchase_details`, `purchase_schedules`, `purchase_recommendations`, dan `waste_records`. Untuk class diagram juga tersedia tabel pendukung `purchase_plans`, `special_days`, `user_notifications`, serta kolom role dan pencatatan aktor. Foreign key dan indeks dasar dibuat melalui migration Laravel agar skema dapat dipakai pada PostgreSQL, SQLite, maupun MySQL.
 
-Proyek perangkat lunak yang dipilih memiliki tema bebas, namun wajib memenuhi beberapa aturan berikut:
+ID domain disimpan sebagai string sesuai format proposal: ID bertanggal memakai panjang 16 karakter, sedangkan bahan, pemasok, dan detail resep memakai panjang 6 karakter. Seeder atau form operasional yang membuat entitas harus mengikuti prefix serta aturan ID pada dokumen proposal.
 
-1. Memiliki jumlah entitas pada **ERD minimal 8 entitas**.
-2. Minimal terdapat **3 aktor** yang memiliki _use case_ berbeda secara signifikan.
-3. Minimal terdapat **12 fitur utama** (contoh: autentikasi, kelola user, kelola data master, kelola transaksi, dll.).
-4. Terdapat minimal **2 proses bisnis utama** yang melibatkan lebih dari 1 aktor.
+Dashboard merangkum menu aktif, jumlah bahan, jumlah rekomendasi pembelian positif pada evaluasi terbaru, food waste bulan ini, batch yang segera kedaluwarsa, dan rekomendasi terbaru.
 
-### 4. Laporan Akhir & Kriteria Penilaian
+## Endpoint operasional
 
-- **Kelas RPL (Rekayasa Perangkat Lunak):**
-  Laporan yang terdiri dari:
-    - Entity Relationship Diagram (ERD)
-    - Use Case
-    - Class Diagram
-    - Use Case Diagram
-    - _(Opsional/Tambahan)_ Sequence Diagram
+UI React tersedia di `/menus`, `/orders`, `/inventory`, `/purchasing`, dan `/forecasts`. Endpoint operasional berada di bawah `/api` dan memerlukan sesi login serta email terverifikasi. Controller mengikuti operasi utama class diagram: pemeriksaan dan pemrosesan pesanan, pengurangan batch dengan FEFO, pengelolaan menu/resep, prediksi dan MAPE, persetujuan purchase plan, pencatatan pembelian, waste, jadwal, supplier, notifikasi, special day, serta pengelolaan role.
 
-- **Kelas PP (Paradigma Pemrograman):**
-  Aspek yang dinilai meliputi:
-    - **Kesesuaian desain RPL dengan implementasi.**
-    - **Separation of Concern (SoC) dan struktur program:** Pemisahan UI, _business logic_, dan _data access_ sehingga tidak terjadi penumpukan logika.
-    - **Pemanfaatan materi paradigma pemrograman.**
-    - **Kualitas implementasi & _maintainability_:** Penamaan _class_ dan _method_ sesuai _code convention_ bahasa yang digunakan, modularitas, _code readability_, serta kemudahan pengembangan lanjutan.
+ID domain dikirim oleh client sesuai pola pada proposal.
 
-### 5. Jadwal Presentasi
-
-- Presentasi proyek dilaksanakan pada **minggu ke-14** (2 minggu sebelum Ujian Akhir Semester).
-
----
-
-## Tautan & Sumber Daya Terkait
-
-Berikut adalah daftar tautan untuk dokumentasi, desain, dan pengembangan proyek ini _(silakan isi placeholder di bawah sesuai kebutuhan tim)_:
-
-### Dokumen & Laporan
-
-- **Proposal Proyek:** `https://docs.google.com/document/d/1HWJhGe0wDghA65aofOxTo-xn_z0CcZqqkMaYwUY_78c/edit?usp=sharing`
-- **Laporan Akhir RPL (ERD, Use Case, Class Diagram, dll.):** `To be uploaded`
-- **Dokumen Spesifikasi / Catatan Tambahan:** `To be uploaded`
-
-### Desain & Diagram
-
-- **ERD (Entity Relationship Diagram):** `https://miro.com/app/board/uXjVEKNTgrs=/`
-- **Use Case & Class Diagram:** `To be uploaded`
-- **Sequence Diagram (Opsional):** `To be uploaded`
-- **Desain UI / Mockup (Figma, dll.):** `To be uploaded`
-
-### Pengembangan & Presentasi
-
-- **Repository Kode (GitHub / GitLab):** `To be uploaded`
-- **Manajemen Tugas (Trello / Notion / Jira):** `To be uploaded`
-- **Demo Aplikasi / Deployment:** `To be uploaded`
-- **Slide Presentasi (Minggu ke-14):** `To be uploaded`
-- **Video Demo (Opsional):** `To be uploaded`
+Prediksi memakai exponential smoothing dengan nilai `alpha` yang dikirim pada request dan indeks hari dari histori penjualan 56 hari. Halaman pembelian mencatat hasil evaluasi rekomendasi yang dimasukkan pengguna; safety stock dan jumlah disarankan belum dihitung otomatis dari rumus final proposal.
