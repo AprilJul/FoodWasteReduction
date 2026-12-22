@@ -60,3 +60,12 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 
 - Updated `app/Models/User.php` to include `role` in `#[Fillable]`, cast `role` to `App\Enums\Role`, support `Role` enum in `hasRole()`, and define Eloquent relationships to `Order`, `Notification`, `MenuPrediction`, `PurchasePlan`, `Purchase`, `PurchaseSchedule`, `InventoryBatch`, and `WasteRecord`.
 - Retained Laravel Fortify authentication (`login`/`logout`) and string-based ERD primary keys (`menu_id`, `ingredient_id`, `order_id`, etc.) as framework/database technical adaptations rather than overriding existing migrations or auth flows.
+
+## [0.2.1] - 2026-12-22
+
+### Changed
+
+- Updated `config/database.php` default connection fallback from `sqlite` to `pgsql`.
+- Updated `phpunit.xml` testing database environment from `sqlite` (`:memory:`) to `pgsql` (`FoodwasteReductionSystem`).
+- Updated `.github/workflows/tests.yml` to provision a `postgres:16` service container with health checks, enable `pdo_pgsql` and `pgsql` PHP extensions, and configure PostgreSQL environment variables for `composer setup` and `composer ci:check`.
+- Synchronized local `.env` with `.env.example` for PostgreSQL (`DB_CONNECTION=pgsql`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=FoodwasteReductionSystem`, `DB_USERNAME=postgres`).
