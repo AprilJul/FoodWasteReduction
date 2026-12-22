@@ -48,7 +48,7 @@ class PurchaseScheduleController extends Controller
     public function destroy(Request $request, int $scheduleId): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::MANAGER), 403);
-        abort_unless(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->delete(), 404);
+        abort_unless(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->delete() > 0, 404);
 
         return response()->json(status: 204);
     }

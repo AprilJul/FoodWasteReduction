@@ -20,7 +20,7 @@ class NotificationController extends Controller
     {
         $notification = DB::table('user_notifications')->where('id', $notificationId)
             ->where('penerima_id', $request->user()->id)->first();
-        abort_unless($notification, 404);
+        abort_unless($notification !== null, 404);
         if (! $notification->sudah_dibaca) {
             DB::table('user_notifications')->where('id', $notificationId)->update(['sudah_dibaca' => true, 'updated_at' => now()]);
         }

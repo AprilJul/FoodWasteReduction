@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        $password = env('FRS_DEMO_PASSWORD', 'FoodWasteDemo2026!');
+        $password = (string) config('app.frs_demo_password', 'FoodWasteDemo2026!');
 
         foreach ([
             ['name' => 'FRS Manager Demo', 'email' => 'manager@frs.local', 'role' => 'MANAGER'],

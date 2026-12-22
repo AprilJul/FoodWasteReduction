@@ -19,3 +19,10 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Clarified that local email verification uses Laravel's log mailer unless a real mail transport is configured.
 - Updated Laravel and PHP version requirements and Windows terminal setup guidance.
 - Removed the obsolete duplicate SQL schema file in favor of the PostgreSQL schema and Laravel migrations.
+
+## [0.1.1] - 2026-12-22
+
+### Fixed
+
+- Applied the project's frontend formatting rules to the React and TypeScript files reported by CI.
+- Fixed PHPStan findings in controller response checks, prediction and order return types, purchase totals, and demo seeder configuration.

@@ -36,7 +36,7 @@ class SupplierController extends Controller
             'lama_pengiriman' => ['sometimes', 'required', 'integer', 'min:0'], 'kontak' => ['sometimes', 'nullable', 'string', 'max:100'],
         ]);
         $data['updated_at'] = now();
-        abort_unless(DB::table('suppliers')->where('supplier_id', $supplierId)->update($data), 404);
+        abort_unless(DB::table('suppliers')->where('supplier_id', $supplierId)->update($data) > 0, 404);
 
         return response()->json(DB::table('suppliers')->where('supplier_id', $supplierId)->first());
     }

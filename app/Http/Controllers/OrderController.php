@@ -131,7 +131,7 @@ class OrderController extends Controller
         abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
         $updated = DB::table('orders')->where('order_id', $orderId)->where('status_pesanan', 'DIPROSES')
             ->update(['status_pesanan' => 'SELESAI', 'updated_at' => now()]);
-        abort_unless($updated, 422, 'Hanya pesanan yang sedang diproses yang dapat diselesaikan.');
+        abort_unless($updated > 0, 422, 'Hanya pesanan yang sedang diproses yang dapat diselesaikan.');
 
         return response()->json(DB::table('orders')->where('order_id', $orderId)->first());
     }
@@ -141,11 +141,12 @@ class OrderController extends Controller
         abort_unless($request->user()->hasRole(Role::KASIR) || $request->user()->hasRole(Role::MANAGER), 403);
         $updated = DB::table('orders')->where('order_id', $orderId)->where('status_pesanan', 'MENUNGGU')
             ->update(['status_pesanan' => 'BATAL', 'updated_at' => now()]);
-        abort_unless($updated, 422, 'Pesanan hanya dapat dibatalkan sebelum bahan dikeluarkan dari stok.');
+        abort_unless($updated > 0, 422, 'Pesanan hanya dapat dibatalkan sebelum bahan dikeluarkan dari stok.');
 
         return response()->json(DB::table('orders')->where('order_id', $orderId)->first());
     }
 
+    /** @return array<string, float> */
     private function requiredIngredients(string $orderId): array
     {
         $rows = DB::table('order_details')
