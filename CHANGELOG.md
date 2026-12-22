@@ -26,3 +26,10 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 
 - Applied the project's frontend formatting rules to the React and TypeScript files reported by CI.
 - Fixed PHPStan findings in controller response checks, prediction and order return types, purchase totals, and demo seeder configuration.
+
+## [0.1.2] - 2026-12-22
+
+### Fixed
+
+- Fixed Laravel Pint code style violations across 8 FRS controllers and `routes/web.php` to pass CI formatting checks.
+- Increased PHPStan memory limit to `512M` in `composer.json` (`types:check`) to prevent parallel worker out-of-memory crashes under PHP's default `128M` limit.

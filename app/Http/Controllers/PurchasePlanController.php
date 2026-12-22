@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use App\Enums\Role;
 
 class PurchasePlanController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('purchase_plans')->orderByDesc('tanggal_evaluasi')->paginate(20));
     }
 

@@ -70,9 +70,13 @@ class IngredientController extends Controller
             }
             foreach ($batches as $batch) {
                 $take = min($remaining, (float) $batch->jumlah_stok);
-                if ($take > 0) DB::table('inventory_batches')->where('batch_id', $batch->batch_id)->decrement('jumlah_stok', $take);
+                if ($take > 0) {
+                    DB::table('inventory_batches')->where('batch_id', $batch->batch_id)->decrement('jumlah_stok', $take);
+                }
                 $remaining -= $take;
-                if ($remaining <= 0.00001) break;
+                if ($remaining <= 0.00001) {
+                    break;
+                }
             }
 
             return DB::table('inventory_batches')->where('ingredient_id', $ingredientId)->orderBy('tanggal_kedaluwarsa')->get();

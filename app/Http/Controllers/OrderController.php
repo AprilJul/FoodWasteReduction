@@ -114,7 +114,9 @@ class OrderController extends Controller
                         DB::table('inventory_batches')->where('batch_id', $batch->batch_id)->decrement('jumlah_stok', $used);
                         $needed -= $used;
                     }
-                    if ($needed <= 0.00001) break;
+                    if ($needed <= 0.00001) {
+                        break;
+                    }
                 }
             }
 

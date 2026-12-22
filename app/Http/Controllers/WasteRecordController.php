@@ -13,6 +13,7 @@ class WasteRecordController extends Controller
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('waste_records')->join('ingredients', 'ingredients.ingredient_id', '=', 'waste_records.ingredient_id')
             ->orderByDesc('tanggal')->paginate(30, ['waste_records.*', 'ingredients.nama_bahan', 'ingredients.satuan']));
     }

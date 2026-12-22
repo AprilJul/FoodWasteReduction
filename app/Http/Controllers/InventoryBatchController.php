@@ -12,6 +12,7 @@ class InventoryBatchController extends Controller
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('inventory_batches')->join('ingredients', 'ingredients.ingredient_id', '=', 'inventory_batches.ingredient_id')
             ->orderBy('tanggal_kedaluwarsa')->paginate(30, ['inventory_batches.*', 'ingredients.nama_bahan', 'ingredients.satuan']));
     }

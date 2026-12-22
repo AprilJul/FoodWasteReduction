@@ -12,6 +12,7 @@ class SupplierController extends Controller
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('suppliers')->orderBy('nama_supplier')->paginate(20));
     }
 
