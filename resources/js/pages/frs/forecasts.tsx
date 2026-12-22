@@ -1,14 +1,20 @@
 import { Head } from '@inertiajs/react';
+import { CircleHelp, FlaskConical, Gauge, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CircleHelp, FlaskConical, LineChart } from 'lucide-react';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { errorMessage, frsApi, newFrsId } from '@/lib/frs-api';
+import {
+    formatIdDate,
+    formatIdNumber,
+    getIngredientVisual,
+} from '@/lib/frs-media';
 
 type Menu = { menu_id: string; nama_menu: string; status_aktif: boolean };
 type PageData<T> = { data: T[] };
+
 type Prediction = {
     prediction_id: string;
     menu_id: string;
@@ -17,12 +23,14 @@ type Prediction = {
     indeks_hari: number;
     prediksi_porsi: number;
 };
+
 type Requirement = {
     ingredient_id: string;
     nama_bahan: string;
     jumlah: number;
     satuan: string;
 };
+
 type PredictionResponse = {
     prediction: Prediction;
     ingredient_requirements: Requirement[];
@@ -47,7 +55,9 @@ export default function ForecastsPage() {
             const response = await frsApi<PageData<Menu>>('/api/menus');
             const active = response.data.filter((menu) => menu.status_aktif);
             setMenus(active);
-            if (!menuId && active.length) setMenuId(active[0].menu_id);
+            if (!menuId && active.length) {
+                setMenuId(active[0].menu_id);
+            }
         } catch (reason) {
             setError(errorMessage(reason));
         }
@@ -77,7 +87,7 @@ export default function ForecastsPage() {
             );
             setResult(response);
             setMessage(
-                'Prediksi berhasil dihitung dari histori penjualan 56 hari.',
+                'Prediksi berhasil dihitung dari histori penjualan 56 hari terakhir.',
             );
         } catch (reason) {
             setError(errorMessage(reason));
@@ -100,7 +110,7 @@ export default function ForecastsPage() {
                 },
             );
             setMape(response.mape);
-            setMessage('Nilai MAPE berhasil dihitung.');
+            setMessage('Evaluasi akurasi MAPE berhasil dihitung.');
         } catch (reason) {
             setError(errorMessage(reason));
         }
@@ -108,45 +118,46 @@ export default function ForecastsPage() {
 
     return (
         <>
-            <Head title="Prediksi kebutuhan" />
-            <main className="space-y-7 p-4 md:p-8">
+            <Head title="Prediksi Menu" />
+            <main className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
-                    eyebrow="PERENCANAAN BAHAN"
-                    title="Prediksi kebutuhan"
-                    description="Hitung proyeksi porsi per menu dan konversikan hasilnya menjadi kebutuhan bahan resep."
+                    title="Prediksi Menu"
+                    description="Hitung proyeksi porsi penjualan berbasis Machine Learning (Exponential Smoothing) dan konversi kebutuhan bahan baku"
                 />
+
                 <Notice message={message} />
                 <Notice message={error} tone="error" />
-                <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(280px,.7fr)]">
+
+                <section className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
                     <form
                         onSubmit={runForecast}
-                        className="rounded-2xl border bg-card p-5 md:p-6"
+                        className="frs-panel p-5 md:p-6"
                     >
                         <div className="mb-5 flex items-center gap-3">
-                            <span className="rounded-xl bg-emerald-50 p-2 text-emerald-800">
-                                <LineChart className="size-5" />
+                            <span className="flex size-10 items-center justify-center rounded-xl bg-[#e8f4e7] text-[#1f5a37]">
+                                <TrendingUp className="size-5" />
                             </span>
                             <div>
-                                <h2 className="font-semibold">
-                                    Jalankan prediksi
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Jalankan Prediksi Permintaan
                                 </h2>
-                                <p className="text-sm text-muted-foreground">
-                                    Menggunakan penjualan berstatus selesai.
+                                <p className="text-xs text-[#647569]">
+                                    Menggunakan histori penjualan berstatus
+                                    SELESAI dalam 56 hari terakhir
                                 </p>
                             </div>
                         </div>
+
                         <div className="grid gap-4 sm:grid-cols-3">
-                            <label className="space-y-1.5 text-sm font-medium sm:col-span-3">
-                                Menu
+                            <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-3">
+                                Menu Restoran
                                 <select
                                     required
-                                    className="h-10 w-full rounded-md border bg-background px-3"
+                                    className="frs-select"
                                     value={menuId}
-                                    onChange={(event) =>
-                                        setMenuId(event.target.value)
-                                    }
+                                    onChange={(e) => setMenuId(e.target.value)}
                                 >
-                                    <option value="">Pilih menu</option>
+                                    <option value="">Pilih menu aktif</option>
                                     {menus.map((menu) => (
                                         <option
                                             key={menu.menu_id}
@@ -157,20 +168,21 @@ export default function ForecastsPage() {
                                     ))}
                                 </select>
                             </label>
-                            <label className="space-y-1.5 text-sm font-medium">
-                                Tanggal target
+                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                Tanggal Target
                                 <Input
                                     required
                                     type="date"
                                     min={new Date().toISOString().slice(0, 10)}
                                     value={targetDate}
-                                    onChange={(event) =>
-                                        setTargetDate(event.target.value)
+                                    onChange={(e) =>
+                                        setTargetDate(e.target.value)
                                     }
+                                    className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-sm font-medium">
-                                Alpha (0–1)
+                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                Parameter Alpha (0–1)
                                 <Input
                                     required
                                     min="0.01"
@@ -178,143 +190,197 @@ export default function ForecastsPage() {
                                     step="0.01"
                                     type="number"
                                     value={alpha}
-                                    onChange={(event) =>
-                                        setAlpha(event.target.value)
-                                    }
+                                    onChange={(e) => setAlpha(e.target.value)}
+                                    className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
                             <div className="flex items-end">
                                 <Button
-                                    className="w-full"
+                                    type="submit"
                                     disabled={busy || !menuId}
+                                    className="h-10 w-full rounded-xl bg-[#1f5a37] text-xs font-semibold text-white hover:bg-[#17462a]"
                                 >
                                     <FlaskConical className="size-4" />
-                                    {busy ? 'Menghitung...' : 'Jalankan'}
+                                    {busy
+                                        ? 'Menghitung...'
+                                        : 'Jalankan Prediksi'}
                                 </Button>
                             </div>
                         </div>
-                        <p className="mt-4 flex gap-2 text-xs text-muted-foreground">
-                            <CircleHelp className="size-4 shrink-0" />
-                            Prediksi memakai exponential smoothing dan indeks
-                            hari berdasarkan rata-rata penjualan hari yang sama
-                            dalam 56 hari terakhir.
+
+                        <p className="mt-4 flex items-start gap-2 rounded-xl bg-[#f4f8f3] px-3.5 py-2.5 text-xs text-[#54665a]">
+                            <CircleHelp className="mt-0.5 size-4 shrink-0 text-[#1f5a37]" />
+                            Model memadukan level permintaan exponential
+                            smoothing dengan indeks hari mingguan serta hari
+                            khusus untuk meminimalkan kelebihan produksi.
                         </p>
                     </form>
-                    <div className="rounded-2xl border bg-card p-5 md:p-6">
-                        <h2 className="font-semibold">Nilai prediksi</h2>
-                        {result ? (
-                            <>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    {result.prediction.tanggal_prediksi} ·{' '}
-                                    {result.prediction.prediction_id}
-                                </p>
-                                <p className="mt-5 text-4xl font-semibold">
-                                    {Number(
-                                        result.prediction.prediksi_porsi,
-                                    ).toLocaleString('id-ID', {
-                                        maximumFractionDigits: 1,
-                                    })}
-                                    <span className="ml-2 text-base font-normal text-muted-foreground">
-                                        porsi
-                                    </span>
-                                </p>
-                                <div className="mt-5 grid grid-cols-2 gap-3">
-                                    <div className="rounded-xl bg-muted/50 p-3">
-                                        <p className="text-xs text-muted-foreground">
-                                            Level smoothing
+
+                    {/* Highlighted Prediction Output Card */}
+                    <div className="frs-panel flex flex-col justify-between p-5 md:p-6">
+                        <div>
+                            <h2 className="text-base font-bold text-[#17241b]">
+                                Hasil Proyeksi Porsi
+                            </h2>
+                            {result ? (
+                                <>
+                                    <p className="mt-1 text-xs text-[#647569]">
+                                        Target{' '}
+                                        {formatIdDate(
+                                            result.prediction.tanggal_prediksi,
+                                        )}{' '}
+                                        · {result.prediction.prediction_id}
+                                    </p>
+
+                                    <div className="mt-5 rounded-2xl bg-gradient-to-br from-[#1f5a37] to-[#164227] p-5 text-white">
+                                        <p className="text-xs font-medium text-white/75">
+                                            Estimasi Permintaan
                                         </p>
-                                        <p className="mt-1 font-semibold">
-                                            {Number(
+                                        <p className="mt-1 text-4xl font-extrabold tracking-tight">
+                                            {formatIdNumber(
                                                 result.prediction
-                                                    .level_permintaan,
-                                            ).toFixed(2)}
+                                                    .prediksi_porsi,
+                                            )}
+                                            <span className="ml-2 text-base font-medium text-lime-200">
+                                                porsi
+                                            </span>
                                         </p>
                                     </div>
-                                    <div className="rounded-xl bg-muted/50 p-3">
-                                        <p className="text-xs text-muted-foreground">
-                                            Indeks hari
-                                        </p>
-                                        <p className="mt-1 font-semibold">
-                                            {Number(
-                                                result.prediction.indeks_hari,
-                                            ).toFixed(2)}
-                                        </p>
+
+                                    <div className="mt-4 grid grid-cols-2 gap-3">
+                                        <div className="rounded-xl bg-[#f4f7f3] p-3.5">
+                                            <p className="text-[11px] font-medium text-[#647569]">
+                                                Level Smoothing
+                                            </p>
+                                            <p className="mt-1 text-base font-bold text-[#17241b]">
+                                                {Number(
+                                                    result.prediction
+                                                        .level_permintaan,
+                                                ).toFixed(2)}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl bg-[#f4f7f3] p-3.5">
+                                            <p className="text-[11px] font-medium text-[#647569]">
+                                                Indeks Hari
+                                            </p>
+                                            <p className="mt-1 text-base font-bold text-[#17241b]">
+                                                {Number(
+                                                    result.prediction
+                                                        .indeks_hari,
+                                                ).toFixed(2)}
+                                            </p>
+                                        </div>
                                     </div>
-                                </div>
-                            </>
-                        ) : (
-                            <p className="mt-5 text-sm text-muted-foreground">
-                                Jalankan prediksi untuk menampilkan hasilnya.
-                            </p>
-                        )}
+                                </>
+                            ) : (
+                                <p className="mt-6 text-sm text-[#6b7c71]">
+                                    Pilih menu dan tanggal target lalu klik{' '}
+                                    <strong>Jalankan Prediksi</strong> untuk
+                                    melihat proyeksi porsi serta kebutuhan
+                                    bahannya.
+                                </p>
+                            )}
+                        </div>
                     </div>
                 </section>
+
                 {result && (
-                    <section className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]">
-                        <div className="overflow-hidden rounded-2xl border bg-card">
-                            <div className="border-b p-5">
-                                <h2 className="font-semibold">
-                                    Kebutuhan bahan
+                    <section className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,0.7fr)]">
+                        <div className="frs-panel overflow-hidden">
+                            <div className="border-b border-[#edf1ec] px-5 py-4">
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Konversi Kebutuhan Bahan Baku
                                 </h2>
-                                <p className="text-sm text-muted-foreground">
+                                <p className="text-xs text-[#647569]">
                                     Takaran resep dikalikan prediksi porsi dan
-                                    faktor susut.
+                                    faktor susut masing-masing bahan
                                 </p>
                             </div>
-                            <div className="divide-y">
-                                {result.ingredient_requirements.map((item) => (
-                                    <div
-                                        key={item.ingredient_id}
-                                        className="flex justify-between px-5 py-3 text-sm"
-                                    >
-                                        <span>{item.nama_bahan}</span>
-                                        <span className="font-semibold">
-                                            {item.jumlah.toLocaleString(
-                                                'id-ID',
-                                                { maximumFractionDigits: 3 },
-                                            )}{' '}
-                                            {item.satuan}
-                                        </span>
-                                    </div>
-                                ))}
+                            <div className="divide-y divide-[#edf1ec]">
+                                {result.ingredient_requirements.map((item) => {
+                                    const visual = getIngredientVisual(
+                                        item.nama_bahan,
+                                    );
+                                    return (
+                                        <div
+                                            key={item.ingredient_id}
+                                            className="flex items-center justify-between px-5 py-3.5 text-sm"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <span
+                                                    className={`flex size-8 items-center justify-center rounded-lg text-base ${visual.bg}`}
+                                                >
+                                                    {visual.emoji}
+                                                </span>
+                                                <span className="font-semibold text-[#17241b]">
+                                                    {item.nama_bahan}
+                                                </span>
+                                            </div>
+                                            <span className="font-bold text-[#1f5a37]">
+                                                {formatIdNumber(item.jumlah, 3)}{' '}
+                                                {item.satuan}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
                                 {result.ingredient_requirements.length ===
                                     0 && (
-                                    <p className="p-5 text-sm text-muted-foreground">
-                                        Menu ini belum memiliki resep bahan.
+                                    <p className="p-6 text-sm text-[#6b7c71]">
+                                        Menu ini belum memiliki rincian resep
+                                        bahan.
                                     </p>
                                 )}
                             </div>
                         </div>
+
                         <form
                             onSubmit={calculateMape}
-                            className="h-fit rounded-2xl border bg-card p-5"
+                            className="frs-panel h-fit space-y-4 p-5"
                         >
-                            <h2 className="font-semibold">
-                                Evaluasi prediksi (MAPE)
-                            </h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Masukkan penjualan aktual pada tanggal target.
-                            </p>
-                            <label className="my-4 block space-y-1.5 text-sm font-medium">
-                                Porsi aktual
+                            <div className="flex items-center gap-2.5">
+                                <span className="flex size-9 items-center justify-center rounded-xl bg-[#fef3e2] text-[#d97706]">
+                                    <Gauge className="size-4" />
+                                </span>
+                                <div>
+                                    <h2 className="text-base font-bold text-[#17241b]">
+                                        Evaluasi Akurasi (MAPE)
+                                    </h2>
+                                    <p className="text-xs text-[#647569]">
+                                        Bandingkan dengan penjualan aktual
+                                    </p>
+                                </div>
+                            </div>
+
+                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                Porsi Terjual Aktual
                                 <Input
                                     required
                                     min="1"
                                     step="1"
                                     type="number"
+                                    placeholder="Masukkan jumlah porsi"
                                     value={actual}
-                                    onChange={(event) =>
-                                        setActual(event.target.value)
-                                    }
+                                    onChange={(e) => setActual(e.target.value)}
+                                    className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
-                            <Button variant="outline" className="w-full">
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                className="h-10 w-full rounded-xl border-[#dce4da] font-semibold text-[#1f5a37] hover:bg-[#ebf3e9]"
+                            >
                                 Hitung MAPE
                             </Button>
+
                             {mape !== null && (
-                                <p className="mt-4 text-center text-2xl font-semibold">
-                                    {mape.toFixed(2)}%
-                                </p>
+                                <div className="rounded-xl bg-[#f4f8f3] p-4 text-center">
+                                    <p className="text-xs text-[#647569]">
+                                        Mean Absolute Percentage Error
+                                    </p>
+                                    <p className="mt-1 text-2xl font-extrabold text-[#1f5a37]">
+                                        {mape.toFixed(2)}%
+                                    </p>
+                                </div>
                             )}
                         </form>
                     </section>
@@ -325,5 +391,5 @@ export default function ForecastsPage() {
 }
 
 ForecastsPage.layout = {
-    breadcrumbs: [{ title: 'Prediksi', href: '/forecasts' }],
+    breadcrumbs: [{ title: 'Prediksi Menu', href: '/forecasts' }],
 };

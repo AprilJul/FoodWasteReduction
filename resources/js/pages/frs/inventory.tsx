@@ -1,11 +1,31 @@
 import { Head, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Boxes, CalendarClock, Leaf, PackagePlus } from 'lucide-react';
+import {
+    AlertTriangle,
+    Boxes,
+    CalendarClock,
+    PackagePlus,
+    Plus,
+    Save,
+    Trash2,
+} from 'lucide-react';
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    type FormEvent,
+} from 'react';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { errorMessage, frsApi, newFrsId } from '@/lib/frs-api';
+import {
+    daysUntil,
+    formatIdDate,
+    formatIdNumber,
+    getIngredientVisual,
+} from '@/lib/frs-media';
 
 type Ingredient = {
     ingredient_id: string;
@@ -14,6 +34,7 @@ type Ingredient = {
     umur_simpan_hari: number;
     faktor_susut: string;
 };
+
 type Batch = {
     batch_id: string;
     ingredient_id: string;
@@ -23,15 +44,31 @@ type Batch = {
     tanggal_masuk: string;
     tanggal_kedaluwarsa: string;
 };
+
+type WasteRecord = {
+    waste_id: string;
+    ingredient_id: string;
+    nama_bahan: string;
+    satuan: string;
+    tanggal: string;
+    jumlah_terbuang: string;
+    alasan: string;
+};
+
 type PageData<T> = { data: T[] };
 
-const niceDate = (date: string) =>
-    new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', {
-        dateStyle: 'medium',
-    });
+const WASTE_REASONS = [
+    'Kedaluwarsa',
+    'Rusak / Busuk',
+    'Sisa Produksi',
+    'Over-portioning',
+    'Gagal Masak / Tumpah',
+    'Lainnya',
+];
 
 export default function InventoryPage() {
-    const { auth } = usePage().props;
+    const page = usePage();
+    const { auth } = page.props;
     const isManager = auth.user.role === 'MANAGER';
     const canRecordBatch = [
         'KITCHEN_STAFF',
@@ -39,42 +76,108 @@ export default function InventoryPage() {
         'MANAGER',
     ].includes(auth.user.role ?? 'KASIR');
     const canRecordWaste = auth.user.role === 'KITCHEN_STAFF' || isManager;
+
+    const urlTab = useMemo(() => {
+        const search = page.url.split('?')[1] ?? '';
+        return new URLSearchParams(search).get('tab') ?? '';
+    }, [page.url]);
+
+    const [activeTab, setActiveTab] = useState<'stock' | 'waste' | 'master'>(
+        () => (urlTab === 'waste' && canRecordWaste ? 'waste' : 'stock'),
+    );
+
+    useEffect(() => {
+        if (urlTab === 'waste' && canRecordWaste) setActiveTab('waste');
+        else setActiveTab('stock');
+    }, [urlTab, canRecordWaste]);
+
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
     const [batches, setBatches] = useState<Batch[]>([]);
+    const [wasteRecords, setWasteRecords] = useState<WasteRecord[]>([]);
+
     const [name, setName] = useState('');
     const [unit, setUnit] = useState('kg');
     const [shelfLife, setShelfLife] = useState('7');
     const [shrink, setShrink] = useState('0');
+
     const [ingredientId, setIngredientId] = useState('');
     const [stock, setStock] = useState('');
     const [expiry, setExpiry] = useState('');
+
     const [batchId, setBatchId] = useState('');
     const [wasteQuantity, setWasteQuantity] = useState('');
     const [wasteReason, setWasteReason] = useState('');
+    const [customReason, setCustomReason] = useState('');
+
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
 
     const load = useCallback(async () => {
         try {
-            const [ingredientResponse, batchResponse] = await Promise.all([
+            const requests: Promise<unknown>[] = [
                 frsApi<PageData<Ingredient>>('/api/ingredients'),
                 frsApi<PageData<Batch>>('/api/inventory-batches'),
-            ]);
+            ];
+            if (canRecordWaste) {
+                requests.push(
+                    frsApi<PageData<WasteRecord>>('/api/waste-records'),
+                );
+            }
+            const [ingredientResponse, batchResponse, wasteResponse] =
+                (await Promise.all(requests)) as [
+                    PageData<Ingredient>,
+                    PageData<Batch>,
+                    PageData<WasteRecord> | undefined,
+                ];
+
             setIngredients(ingredientResponse.data);
             setBatches(batchResponse.data);
-            if (!ingredientId && ingredientResponse.data.length)
+            if (wasteResponse) {
+                setWasteRecords(wasteResponse.data);
+            }
+            if (!ingredientId && ingredientResponse.data.length) {
                 setIngredientId(ingredientResponse.data[0].ingredient_id);
-            if (!batchId && batchResponse.data.length)
+            }
+            if (!batchId && batchResponse.data.length) {
                 setBatchId(batchResponse.data[0].batch_id);
+            }
         } catch (reason) {
             setError(errorMessage(reason));
         }
-    }, [batchId, ingredientId]);
+    }, [batchId, canRecordWaste, ingredientId]);
 
     useEffect(() => {
         void load();
     }, [load]);
+
+    const expiringCount = useMemo(
+        () =>
+            batches.filter((batch) => {
+                const days = daysUntil(batch.tanggal_kedaluwarsa);
+                return Number(batch.jumlah_stok) > 0 && days >= 0 && days <= 7;
+            }).length,
+        [batches],
+    );
+
+    const lowStockCount = useMemo(
+        () =>
+            batches.filter(
+                (batch) =>
+                    Number(batch.jumlah_stok) > 0 &&
+                    Number(batch.jumlah_stok) <= 5,
+            ).length,
+        [batches],
+    );
+
+    const totalWasteKg = useMemo(
+        () =>
+            wasteRecords.reduce(
+                (sum, row) => sum + Number(row.jumlah_terbuang),
+                0,
+            ),
+        [wasteRecords],
+    );
 
     async function createIngredient(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -93,7 +196,7 @@ export default function InventoryPage() {
                 }),
             });
             setName('');
-            setMessage('Bahan baku berhasil ditambahkan.');
+            setMessage('Master bahan baku berhasil ditambahkan.');
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -121,7 +224,7 @@ export default function InventoryPage() {
             });
             setStock('');
             setExpiry('');
-            setMessage('Batch persediaan berhasil dicatat.');
+            setMessage('Batch persediaan masuk berhasil dicatat.');
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -132,6 +235,10 @@ export default function InventoryPage() {
 
     async function recordWaste(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        const finalReason =
+            wasteReason === 'Lainnya' ? customReason.trim() : wasteReason;
+        if (!finalReason) return;
+
         setBusy(true);
         setError('');
         setMessage('');
@@ -143,12 +250,15 @@ export default function InventoryPage() {
                     batch_id: batchId,
                     tanggal: new Date().toISOString().slice(0, 10),
                     jumlah_terbuang: Number(wasteQuantity),
-                    alasan: wasteReason,
+                    alasan: finalReason,
                 }),
             });
             setWasteQuantity('');
             setWasteReason('');
-            setMessage('Food waste dicatat dan stok batch diperbarui.');
+            setCustomReason('');
+            setMessage(
+                'Pencatatan food waste tersimpan & stok batch berkurang.',
+            );
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -159,354 +269,641 @@ export default function InventoryPage() {
 
     return (
         <>
-            <Head title="Persediaan dan food waste" />
-            <main className="space-y-7 p-4 md:p-8">
+            <Head
+                title={
+                    activeTab === 'waste'
+                        ? 'Pencatatan Food Waste'
+                        : 'Inventori Bahan'
+                }
+            />
+            <main className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
-                    eyebrow="STOK RESTORAN"
-                    title="Persediaan"
-                    description="Kelola master bahan, batch dengan tanggal kedaluwarsa, dan catat food waste."
+                    title={
+                        activeTab === 'waste'
+                            ? 'Pencatatan Food Waste'
+                            : 'Inventori Bahan'
+                    }
+                    description="Manajemen stok bahan per batch FEFO, pemantauan kedaluwarsa, dan pencatatan food waste"
+                    action={
+                        <div className="inline-flex rounded-xl border border-[#dce4da] bg-white p-1 shadow-2xs">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('stock')}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                                    activeTab === 'stock'
+                                        ? 'bg-[#1f5a37] text-white'
+                                        : 'text-[#4d5e53] hover:text-[#17241b]'
+                                }`}
+                            >
+                                <Boxes className="size-3.5" />
+                                Inventori Bahan
+                            </button>
+                            {canRecordWaste && (
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('waste')}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                                        activeTab === 'waste'
+                                            ? 'bg-[#1f5a37] text-white'
+                                            : 'text-[#4d5e53] hover:text-[#17241b]'
+                                    }`}
+                                >
+                                    <Trash2 className="size-3.5" />
+                                    Pencatatan Waste
+                                </button>
+                            )}
+                            {isManager && (
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('master')}
+                                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                                        activeTab === 'master'
+                                            ? 'bg-[#1f5a37] text-white'
+                                            : 'text-[#4d5e53] hover:text-[#17241b]'
+                                    }`}
+                                >
+                                    <Plus className="size-3.5" />
+                                    Master Bahan
+                                </button>
+                            )}
+                        </div>
+                    }
                 />
+
                 <Notice message={message} />
                 <Notice message={error} tone="error" />
-                <section className="grid gap-4 sm:grid-cols-3">
-                    <Metric
+
+                {/* 4 KPI Cards matching Panel 6 */}
+                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard
                         icon={Boxes}
-                        label="Jenis bahan"
-                        value={ingredients.length.toString()}
+                        tone="bg-[#e8f3e7] text-[#1f5a37]"
+                        label="Total Bahan Tersedia"
+                        value={`${ingredients.length} item`}
                     />
-                    <Metric
-                        icon={PackagePlus}
-                        label="Batch tercatat"
-                        value={batches.length.toString()}
+                    <StatCard
+                        icon={AlertTriangle}
+                        tone="bg-[#fef3e2] text-[#d97706]"
+                        label="Batch Menipis"
+                        value={`${lowStockCount} batch`}
                     />
-                    <Metric
+                    <StatCard
                         icon={CalendarClock}
-                        label="Segera kedaluwarsa"
-                        value={batches
-                            .filter((batch) => {
-                                const days =
-                                    (new Date(
-                                        `${batch.tanggal_kedaluwarsa}T00:00:00`,
-                                    ).getTime() -
-                                        Date.now()) /
-                                    86_400_000;
-                                return days >= 0 && days <= 7;
-                            })
-                            .length.toString()}
+                        tone="bg-[#fdeceb] text-[#dc2626]"
+                        label="Hampir Kedaluwarsa"
+                        value={`${expiringCount} batch`}
+                    />
+                    <StatCard
+                        icon={Trash2}
+                        tone="bg-[#e8f3e7] text-[#1f5a37]"
+                        label="Total Food Waste Tercatat"
+                        value={`${formatIdNumber(totalWasteKg)} kg`}
                     />
                 </section>
-                <section className="grid gap-5 xl:grid-cols-3">
-                    {isManager && (
+
+                {/* ====================================================== */}
+                {/* TAB 1: INVENTORI BAHAN & BATCH FEFO                    */}
+                {/* ====================================================== */}
+                {activeTab === 'stock' && (
+                    <section className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.75fr)]">
+                        <div className="frs-panel overflow-hidden">
+                            <div className="border-b border-[#edf1ec] px-5 py-4">
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Batch Persediaan (Urutan FEFO)
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    Batch yang paling cepat kedaluwarsa tampil
+                                    paling atas untuk diprioritaskan
+                                </p>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[660px] text-left text-sm">
+                                    <thead className="bg-[#f7f9f6] text-xs font-semibold text-[#5d6e63]">
+                                        <tr>
+                                            <th className="px-5 py-3">
+                                                Bahan Baku
+                                            </th>
+                                            <th className="px-4 py-3">Sisa</th>
+                                            <th className="px-4 py-3">Masuk</th>
+                                            <th className="px-4 py-3">
+                                                Kedaluwarsa
+                                            </th>
+                                            <th className="px-5 py-3 text-right">
+                                                Status
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#edf1ec]">
+                                        {batches.map((batch) => {
+                                            const days = daysUntil(
+                                                batch.tanggal_kedaluwarsa,
+                                            );
+                                            const expired = days < 0;
+                                            const nearExpiry =
+                                                !expired && days <= 3;
+                                            const visual = getIngredientVisual(
+                                                batch.nama_bahan,
+                                            );
+
+                                            return (
+                                                <tr
+                                                    key={batch.batch_id}
+                                                    className="hover:bg-[#fafcfa]"
+                                                >
+                                                    <td className="px-5 py-3.5">
+                                                        <div className="flex items-center gap-3">
+                                                            <span
+                                                                className={`flex size-8 items-center justify-center rounded-lg text-base ${visual.bg}`}
+                                                            >
+                                                                {visual.emoji}
+                                                            </span>
+                                                            <div>
+                                                                <p className="font-semibold text-[#17241b]">
+                                                                    {
+                                                                        batch.nama_bahan
+                                                                    }
+                                                                </p>
+                                                                <p className="text-[11px] text-[#78887d]">
+                                                                    {
+                                                                        batch.batch_id
+                                                                    }
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3.5 font-semibold text-[#17241b]">
+                                                        {formatIdNumber(
+                                                            batch.jumlah_stok,
+                                                        )}{' '}
+                                                        {batch.satuan}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-xs text-[#647569]">
+                                                        {formatIdDate(
+                                                            batch.tanggal_masuk,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 whitespace-nowrap">
+                                                        <span className="font-medium text-[#243429]">
+                                                            {formatIdDate(
+                                                                batch.tanggal_kedaluwarsa,
+                                                            )}
+                                                        </span>{' '}
+                                                        {!expired &&
+                                                            days <= 7 && (
+                                                                <span
+                                                                    className={`text-xs font-semibold ${
+                                                                        nearExpiry
+                                                                            ? 'text-[#dc2626]'
+                                                                            : 'text-[#d97706]'
+                                                                    }`}
+                                                                >
+                                                                    ({days}{' '}
+                                                                    hari)
+                                                                </span>
+                                                            )}
+                                                    </td>
+                                                    <td className="px-5 py-3.5 text-right">
+                                                        <span
+                                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                                expired
+                                                                    ? 'bg-[#fdeceb] text-[#c93b2b]'
+                                                                    : nearExpiry
+                                                                      ? 'bg-[#fef3e2] text-[#b45309]'
+                                                                      : 'bg-[#e8f4e7] text-[#1f5a37]'
+                                                            }`}
+                                                        >
+                                                            {expired
+                                                                ? 'Kedaluwarsa'
+                                                                : nearExpiry
+                                                                  ? 'Segera Pakai'
+                                                                  : 'Layak Pakai'}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                        {batches.length === 0 && (
+                                            <tr>
+                                                <td
+                                                    colSpan={5}
+                                                    className="p-10 text-center text-sm text-[#6b7c71]"
+                                                >
+                                                    Belum ada batch persediaan.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        {canRecordBatch && (
+                            <form
+                                onSubmit={createBatch}
+                                className="frs-panel h-fit space-y-4 p-5"
+                            >
+                                <div className="flex items-center gap-2.5">
+                                    <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f4e7] text-[#1f5a37]">
+                                        <PackagePlus className="size-4" />
+                                    </span>
+                                    <div>
+                                        <h2 className="text-base font-bold text-[#17241b]">
+                                            Catat Batch Masuk
+                                        </h2>
+                                        <p className="text-xs text-[#647569]">
+                                            Stok dicatat per tanggal kedaluwarsa
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Bahan Baku
+                                    <select
+                                        required
+                                        className="frs-select"
+                                        value={ingredientId}
+                                        onChange={(e) =>
+                                            setIngredientId(e.target.value)
+                                        }
+                                    >
+                                        <option value="">Pilih bahan</option>
+                                        {ingredients.map((item) => (
+                                            <option
+                                                key={item.ingredient_id}
+                                                value={item.ingredient_id}
+                                            >
+                                                {item.nama_bahan} ({item.satuan}
+                                                )
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Jumlah Stok
+                                    <Input
+                                        required
+                                        min="0"
+                                        step="0.01"
+                                        type="number"
+                                        placeholder="0,0"
+                                        value={stock}
+                                        onChange={(e) =>
+                                            setStock(e.target.value)
+                                        }
+                                        className="h-10 rounded-xl border-[#dce4da]"
+                                    />
+                                </label>
+                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Tanggal Kedaluwarsa
+                                    <Input
+                                        required
+                                        type="date"
+                                        min={new Date()
+                                            .toISOString()
+                                            .slice(0, 10)}
+                                        value={expiry}
+                                        onChange={(e) =>
+                                            setExpiry(e.target.value)
+                                        }
+                                        className="h-10 rounded-xl border-[#dce4da]"
+                                    />
+                                </label>
+                                <Button
+                                    type="submit"
+                                    disabled={busy || !ingredients.length}
+                                    className="h-11 w-full rounded-xl bg-[#1f5a37] text-sm font-semibold text-white hover:bg-[#17462a]"
+                                >
+                                    Simpan Batch Masuk
+                                </Button>
+                            </form>
+                        )}
+                    </section>
+                )}
+
+                {/* ====================================================== */}
+                {/* TAB 2: PENCATATAN FOOD WASTE (Panel 6 style)           */}
+                {/* ====================================================== */}
+                {activeTab === 'waste' && canRecordWaste && (
+                    <section className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,0.85fr)]">
+                        <div className="frs-panel overflow-hidden">
+                            <div className="border-b border-[#edf1ec] px-5 py-4">
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Riwayat Pencatatan Food Waste
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    Rekap bahan yang terbuang beserta alasannya
+                                </p>
+                            </div>
+                            <div className="divide-y divide-[#edf1ec]">
+                                {wasteRecords.map((item) => {
+                                    const visual = getIngredientVisual(
+                                        item.nama_bahan,
+                                    );
+                                    return (
+                                        <div
+                                            key={item.waste_id}
+                                            className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <span
+                                                    className={`flex size-9 items-center justify-center rounded-xl text-base ${visual.bg}`}
+                                                >
+                                                    {visual.emoji}
+                                                </span>
+                                                <div>
+                                                    <p className="font-semibold text-[#17241b]">
+                                                        {item.nama_bahan}
+                                                    </p>
+                                                    <p className="text-xs text-[#647569]">
+                                                        {formatIdDate(
+                                                            item.tanggal,
+                                                        )}{' '}
+                                                        · {item.alasan}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <span className="rounded-full bg-[#fdeceb] px-3 py-1 text-xs font-bold text-[#c93b2b]">
+                                                -
+                                                {formatIdNumber(
+                                                    item.jumlah_terbuang,
+                                                )}{' '}
+                                                {item.satuan}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                                {wasteRecords.length === 0 && (
+                                    <p className="p-10 text-center text-sm text-[#6b7c71]">
+                                        Belum ada pencatatan food waste.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <form
+                            onSubmit={recordWaste}
+                            className="frs-panel h-fit space-y-4 p-5"
+                        >
+                            <div>
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Pencatatan Food Waste
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    Jumlah waste akan langsung mengurangi stok
+                                    batch terkait
+                                </p>
+                            </div>
+
+                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                Menu / Bahan (Batch)
+                                <select
+                                    required
+                                    className="frs-select"
+                                    value={batchId}
+                                    onChange={(e) => setBatchId(e.target.value)}
+                                >
+                                    <option value="">Pilih batch bahan</option>
+                                    {batches.map((b) => (
+                                        <option
+                                            key={b.batch_id}
+                                            value={b.batch_id}
+                                        >
+                                            {b.nama_bahan} ·{' '}
+                                            {formatIdNumber(b.jumlah_stok)}{' '}
+                                            {b.satuan} · exp{' '}
+                                            {formatIdDate(
+                                                b.tanggal_kedaluwarsa,
+                                            )}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Jumlah (kg / satuan)
+                                    <Input
+                                        required
+                                        min="0.0001"
+                                        step="0.01"
+                                        type="number"
+                                        placeholder="0,0"
+                                        value={wasteQuantity}
+                                        onChange={(e) =>
+                                            setWasteQuantity(e.target.value)
+                                        }
+                                        className="h-10 rounded-xl border-[#dce4da]"
+                                    />
+                                </label>
+                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Alasan
+                                    <select
+                                        required
+                                        className="frs-select"
+                                        value={wasteReason}
+                                        onChange={(e) =>
+                                            setWasteReason(e.target.value)
+                                        }
+                                    >
+                                        <option value="">Pilih alasan</option>
+                                        {WASTE_REASONS.map((r) => (
+                                            <option key={r} value={r}>
+                                                {r}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            </div>
+
+                            {wasteReason === 'Lainnya' && (
+                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Detail Alasan
+                                    <Input
+                                        required
+                                        maxLength={255}
+                                        value={customReason}
+                                        onChange={(e) =>
+                                            setCustomReason(e.target.value)
+                                        }
+                                        placeholder="Tuliskan alasan detail..."
+                                        className="h-10 rounded-xl border-[#dce4da]"
+                                    />
+                                </label>
+                            )}
+
+                            <Button
+                                type="submit"
+                                disabled={busy || !batches.length}
+                                className="h-11 w-full rounded-xl bg-[#1f5a37] text-sm font-semibold text-white hover:bg-[#17462a]"
+                            >
+                                <Save className="size-4" />
+                                Simpan Pencatatan
+                            </Button>
+                        </form>
+                    </section>
+                )}
+
+                {/* ====================================================== */}
+                {/* TAB 3: MASTER BAHAN BAKU (MANAGER)                     */}
+                {/* ====================================================== */}
+                {activeTab === 'master' && isManager && (
+                    <section className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(310px,0.75fr)]">
+                        <div className="frs-panel overflow-hidden">
+                            <div className="border-b border-[#edf1ec] px-5 py-4">
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Daftar Master Bahan Baku
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    {ingredients.length} bahan baku terdaftar
+                                </p>
+                            </div>
+                            <div className="divide-y divide-[#edf1ec]">
+                                {ingredients.map((ing) => {
+                                    const visual = getIngredientVisual(
+                                        ing.nama_bahan,
+                                    );
+                                    return (
+                                        <div
+                                            key={ing.ingredient_id}
+                                            className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <span
+                                                    className={`flex size-9 items-center justify-center rounded-xl text-base ${visual.bg}`}
+                                                >
+                                                    {visual.emoji}
+                                                </span>
+                                                <div>
+                                                    <p className="font-semibold text-[#17241b]">
+                                                        {ing.nama_bahan}
+                                                    </p>
+                                                    <p className="text-xs text-[#647569]">
+                                                        {ing.ingredient_id} ·
+                                                        Satuan {ing.satuan} ·
+                                                        Susut{' '}
+                                                        {Number(
+                                                            ing.faktor_susut,
+                                                        ) * 100}
+                                                        %
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <span className="rounded-full bg-[#edf3eb] px-3 py-1 text-xs font-semibold text-[#235838]">
+                                                Umur simpan{' '}
+                                                {ing.umur_simpan_hari} hari
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
                         <form
                             onSubmit={createIngredient}
-                            className="rounded-2xl border bg-card p-5"
+                            className="frs-panel h-fit space-y-4 p-5"
                         >
-                            <h2 className="mb-1 font-semibold">Tambah bahan</h2>
-                            <p className="mb-5 text-sm text-muted-foreground">
-                                ID ING dibuat otomatis.
-                            </p>
-                            <label className="mb-3 block space-y-1.5 text-sm font-medium">
-                                Nama bahan
+                            <div>
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Tambah Bahan Baku
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    ID ING dibuat otomatis oleh sistem
+                                </p>
+                            </div>
+                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                Nama Bahan
                                 <Input
                                     required
                                     maxLength={100}
                                     value={name}
-                                    onChange={(event) =>
-                                        setName(event.target.value)
-                                    }
-                                    placeholder="Tomat"
+                                    onChange={(e) => setName(e.target.value)}
+                                    placeholder="Contoh: Daging Ayam"
+                                    className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
-                            <div className="mb-3 grid grid-cols-2 gap-3">
-                                <label className="space-y-1.5 text-sm font-medium">
+                            <div className="grid grid-cols-2 gap-3">
+                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
                                     Satuan
                                     <Input
                                         required
                                         value={unit}
-                                        onChange={(event) =>
-                                            setUnit(event.target.value)
+                                        onChange={(e) =>
+                                            setUnit(e.target.value)
                                         }
+                                        className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Umur simpan (hari)
+                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Umur Simpan (hari)
                                     <Input
                                         required
                                         min="1"
                                         type="number"
                                         value={shelfLife}
-                                        onChange={(event) =>
-                                            setShelfLife(event.target.value)
+                                        onChange={(e) =>
+                                            setShelfLife(e.target.value)
                                         }
+                                        className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
                             </div>
-                            <label className="mb-5 block space-y-1.5 text-sm font-medium">
-                                Faktor susut
+                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                Faktor Susut (0.00 – 1.00)
                                 <Input
                                     required
                                     min="0"
                                     step="0.01"
                                     type="number"
                                     value={shrink}
-                                    onChange={(event) =>
-                                        setShrink(event.target.value)
-                                    }
-                                />
-                            </label>
-                            <Button disabled={busy} className="w-full">
-                                Simpan bahan
-                            </Button>
-                        </form>
-                    )}
-                    {canRecordBatch && (
-                        <form
-                            onSubmit={createBatch}
-                            className="rounded-2xl border bg-card p-5"
-                        >
-                            <h2 className="mb-1 font-semibold">
-                                Catat batch masuk
-                            </h2>
-                            <p className="mb-5 text-sm text-muted-foreground">
-                                Stok disimpan per tanggal kedaluwarsa.
-                            </p>
-                            <label className="mb-3 block space-y-1.5 text-sm font-medium">
-                                Bahan
-                                <select
-                                    required
-                                    className="h-10 w-full rounded-md border bg-background px-3"
-                                    value={ingredientId}
-                                    onChange={(event) =>
-                                        setIngredientId(event.target.value)
-                                    }
-                                >
-                                    <option value="">Pilih bahan</option>
-                                    {ingredients.map((item) => (
-                                        <option
-                                            key={item.ingredient_id}
-                                            value={item.ingredient_id}
-                                        >
-                                            {item.nama_bahan} ({item.satuan})
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="mb-3 block space-y-1.5 text-sm font-medium">
-                                Jumlah stok
-                                <Input
-                                    required
-                                    min="0"
-                                    step="0.0001"
-                                    type="number"
-                                    value={stock}
-                                    onChange={(event) =>
-                                        setStock(event.target.value)
-                                    }
-                                />
-                            </label>
-                            <label className="mb-5 block space-y-1.5 text-sm font-medium">
-                                Tanggal kedaluwarsa
-                                <Input
-                                    required
-                                    type="date"
-                                    min={new Date().toISOString().slice(0, 10)}
-                                    value={expiry}
-                                    onChange={(event) =>
-                                        setExpiry(event.target.value)
-                                    }
+                                    onChange={(e) => setShrink(e.target.value)}
+                                    className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
                             <Button
-                                disabled={busy || !ingredients.length}
-                                className="w-full"
+                                type="submit"
+                                disabled={busy}
+                                className="h-11 w-full rounded-xl bg-[#1f5a37] text-sm font-semibold text-white hover:bg-[#17462a]"
                             >
-                                Simpan batch
+                                Simpan Bahan Baku
                             </Button>
                         </form>
-                    )}
-                    {canRecordWaste && (
-                        <form
-                            onSubmit={recordWaste}
-                            className="rounded-2xl border bg-card p-5"
-                        >
-                            <div className="mb-1 flex items-center gap-2">
-                                <Leaf className="size-4 text-rose-700" />
-                                <h2 className="font-semibold">
-                                    Catat food waste
-                                </h2>
-                            </div>
-                            <p className="mb-5 text-sm text-muted-foreground">
-                                Jumlah waste langsung dikurangi dari batch.
-                            </p>
-                            <label className="mb-3 block space-y-1.5 text-sm font-medium">
-                                Batch
-                                <select
-                                    required
-                                    className="h-10 w-full rounded-md border bg-background px-3"
-                                    value={batchId}
-                                    onChange={(event) =>
-                                        setBatchId(event.target.value)
-                                    }
-                                >
-                                    <option value="">Pilih batch</option>
-                                    {batches.map((batch) => (
-                                        <option
-                                            key={batch.batch_id}
-                                            value={batch.batch_id}
-                                        >
-                                            {batch.nama_bahan} ·{' '}
-                                            {batch.jumlah_stok} {batch.satuan} ·
-                                            exp{' '}
-                                            {niceDate(
-                                                batch.tanggal_kedaluwarsa,
-                                            )}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="mb-3 block space-y-1.5 text-sm font-medium">
-                                Jumlah terbuang
-                                <Input
-                                    required
-                                    min="0.0001"
-                                    step="0.0001"
-                                    type="number"
-                                    value={wasteQuantity}
-                                    onChange={(event) =>
-                                        setWasteQuantity(event.target.value)
-                                    }
-                                />
-                            </label>
-                            <label className="mb-5 block space-y-1.5 text-sm font-medium">
-                                Alasan
-                                <Input
-                                    required
-                                    maxLength={255}
-                                    value={wasteReason}
-                                    onChange={(event) =>
-                                        setWasteReason(event.target.value)
-                                    }
-                                    placeholder="Kedaluwarsa"
-                                />
-                            </label>
-                            <Button
-                                disabled={busy || !batches.length}
-                                variant="outline"
-                                className="w-full"
-                            >
-                                Catat waste
-                            </Button>
-                        </form>
-                    )}
-                </section>
-                <section className="overflow-hidden rounded-2xl border bg-card">
-                    <div className="border-b p-5">
-                        <h2 className="font-semibold">Batch persediaan</h2>
-                        <p className="text-sm text-muted-foreground">
-                            Urutan batch ditampilkan berdasarkan tanggal
-                            kedaluwarsa.
-                        </p>
-                    </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[680px] text-left text-sm">
-                            <thead className="bg-muted/40 text-xs tracking-wide text-muted-foreground uppercase">
-                                <tr>
-                                    <th className="px-5 py-3 font-medium">
-                                        Bahan
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Batch
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Stok
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Masuk
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Kedaluwarsa
-                                    </th>
-                                    <th className="px-5 py-3 font-medium">
-                                        Status
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {batches.map((batch) => {
-                                    const expired =
-                                        batch.tanggal_kedaluwarsa <
-                                        new Date().toISOString().slice(0, 10);
-                                    return (
-                                        <tr key={batch.batch_id}>
-                                            <td className="px-5 py-3 font-medium">
-                                                {batch.nama_bahan}
-                                            </td>
-                                            <td className="px-5 py-3 text-muted-foreground">
-                                                {batch.batch_id}
-                                            </td>
-                                            <td className="px-5 py-3">
-                                                {batch.jumlah_stok}{' '}
-                                                {batch.satuan}
-                                            </td>
-                                            <td className="px-5 py-3">
-                                                {niceDate(batch.tanggal_masuk)}
-                                            </td>
-                                            <td className="px-5 py-3">
-                                                {niceDate(
-                                                    batch.tanggal_kedaluwarsa,
-                                                )}
-                                            </td>
-                                            <td className="px-5 py-3">
-                                                <span
-                                                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${expired ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800'}`}
-                                                >
-                                                    {expired
-                                                        ? 'Kedaluwarsa'
-                                                        : 'Layak pakai'}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                                {batches.length === 0 && (
-                                    <tr>
-                                        <td
-                                            colSpan={6}
-                                            className="p-8 text-center text-muted-foreground"
-                                        >
-                                            Belum ada batch persediaan.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+                    </section>
+                )}
             </main>
         </>
     );
 }
 
-function Metric({
+function StatCard({
     icon: Icon,
+    tone,
     label,
     value,
 }: {
     icon: typeof Boxes;
+    tone: string;
     label: string;
     value: string;
 }) {
     return (
-        <div className="rounded-2xl border bg-card p-4">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Icon className="size-4" />
-                {label}
+        <article className="frs-kpi-card flex items-center gap-4">
+            <span
+                className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${tone}`}
+            >
+                <Icon className="size-5" />
+            </span>
+            <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-[#647569]">
+                    {label}
+                </p>
+                <p className="mt-0.5 truncate text-xl font-extrabold tracking-tight text-[#142319]">
+                    {value}
+                </p>
             </div>
-            <p className="mt-3 text-2xl font-semibold">{value}</p>
-        </div>
+        </article>
     );
 }
 
 InventoryPage.layout = {
-    breadcrumbs: [{ title: 'Persediaan', href: '/inventory' }],
+    breadcrumbs: [{ title: 'Inventori Bahan', href: '/inventory' }],
 };
