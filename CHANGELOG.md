@@ -40,6 +40,14 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Added a schema-only PostgreSQL SQL file containing the current application's database structure for partner setup.
 - Documented how to import the schema and run Laravel migrations and demo seeding afterward.
 
+## [0.1.4] - 2026-12-22
+
+### Changed
+
+- Restyled the application shell, authentication screens, dashboard, and operational pages with the reference's green restaurant operations visual language.
+- Added role-specific navigation and dashboard summaries for cashier, kitchen, purchasing, and manager accounts.
+- Localized the login and registration forms in Indonesian.
+
 ## [0.1.2] - 2026-12-22
 
 ### Fixed
@@ -69,3 +77,18 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Updated `phpunit.xml` testing database environment from `sqlite` (`:memory:`) to `pgsql` (`FoodwasteReductionSystem`).
 - Updated `.github/workflows/tests.yml` to provision a `postgres:16` service container with health checks, enable `pdo_pgsql` and `pgsql` PHP extensions, and configure PostgreSQL environment variables for `composer setup` and `composer ci:check`.
 - Synchronized local `.env` with `.env.example` for PostgreSQL (`DB_CONNECTION=pgsql`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=FoodwasteReductionSystem`, `DB_USERNAME=postgres`).
+
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- Added generated photographic and brand assets in `public/images/` (`hero-bowl.jpg`, `login-eco-box.jpg`, and 6 menu item photos) along with a shared media/formatting helper (`resources/js/lib/frs-media.ts`) and custom SVG FRS leaf mark (`resources/js/components/frs/frs-leaf-mark.tsx`).
+- Added an interactive SVG dual-series area/line chart component (`resources/js/components/frs/prediction-chart.tsx`) comparing actual vs predicted menu sales on the Manager and Kasir dashboards.
+
+### Changed
+
+- Updated `resources/css/app.css`, `AppLogo`, `AppSidebar`, `NavMain`, `NavUser`, and `AppSidebarHeader` to match the forest-green and warm off-white reference UI with role-specific sidebar navigation (including collapsible `Laporan` and `Master Data` groups) for Kasir, Manager, Purchasing Staff, and Kitchen Staff.
+- Redesigned `resources/js/pages/welcome.tsx` (Landing Page) with top navigation (`Beranda`, `Fitur`, `Tentang`, `Dampak`, `Login`), hero section with `-32% Food Waste` floating stat badge, and the 3 bottom highlight cards.
+- Switched `resources/js/layouts/auth-layout.tsx` to the redesigned split-screen `AuthSplitLayout` with curved forest-green brand panel and localized `login.tsx` and `register.tsx` forms.
+- Enriched `app/Http/Controllers/DashboardController.php` with monthly/daily sales, food waste deltas, waste rate, ingredient efficiency, 14-day actual vs predicted series, top waste-risk menus, usable batches, and user notifications, and built dedicated role-specific dashboard views in `resources/js/pages/dashboard.tsx`.
+- Redesigned all operational pages (`orders.tsx` as visual Kasir POS with cart/tax/checkout + transaction history/kitchen queue, `purchasing.tsx` as Purchase Plan table with checkboxes/estimates/`Ajukan ke Manager` + approvals/purchases/suppliers tabs, `inventory.tsx` with FEFO expiry countdowns & food waste recording, `menus.tsx` as visual menu catalog + recipe editor, and `forecasts.tsx` with styled prediction output & MAPE evaluation).

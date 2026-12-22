@@ -1,11 +1,33 @@
 import { Head, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CalendarDays, Check, ClipboardCheck, Truck } from 'lucide-react';
+import {
+    Calendar,
+    CalendarDays,
+    Check,
+    ClipboardCheck,
+    Plus,
+    Send,
+    ShoppingCart,
+    Truck,
+    X,
+} from 'lucide-react';
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    type FormEvent,
+} from 'react';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { errorMessage, frsApi, newFrsId } from '@/lib/frs-api';
+import {
+    formatIdDate,
+    formatIdNumber,
+    formatRupiah,
+    getIngredientVisual,
+} from '@/lib/frs-media';
 
 type Supplier = {
     supplier_id: string;
@@ -13,15 +35,22 @@ type Supplier = {
     lama_pengiriman: number;
     kontak: string | null;
 };
+
 type Ingredient = { ingredient_id: string; nama_bahan: string; satuan: string };
+
 type Recommendation = {
     recommendation_id: string;
     ingredient_id: string;
     nama_bahan: string;
     satuan: string;
+    kebutuhan_siklus: string;
+    safety_stock: string;
+    target_stock: string;
+    stok_layak_pakai: string;
     jumlah_disarankan: string;
     tanggal_evaluasi: string;
 };
+
 type Plan = {
     id: number;
     status: string;
@@ -29,20 +58,66 @@ type Plan = {
     periode_mulai: string;
     periode_selesai: string;
     tanggal_beli_disarankan: string | null;
+    tanggal_beli_disetujui?: string | null;
+    alasan_penolakan?: string | null;
 };
+
 type Schedule = {
     schedule_id: number;
     hari_pembelian: string;
     panjang_siklus_hari: number;
     aktif: boolean;
 };
+
+type PurchaseRecord = {
+    purchase_id: string;
+    supplier_id: string;
+    nama_supplier: string;
+    tanggal_pembelian: string;
+    harga_total: string | null;
+};
+
 type PageData<T> = { data: T[] };
 
+type PurchasingTab = 'plan' | 'approvals' | 'purchases' | 'suppliers';
+
+const planStatusTone: Record<string, string> = {
+    MENUNGGU: 'bg-[#fef3e2] text-[#b45309]',
+    DISETUJUI: 'bg-[#e8f4e7] text-[#1f5a37]',
+    DITOLAK: 'bg-[#fdeceb] text-[#c93b2b]',
+};
+
 export default function PurchasingPage() {
-    const { auth } = usePage().props;
+    const page = usePage();
+    const { auth } = page.props;
     const canPurchase =
         auth.user.role === 'PURCHASING_STAFF' || auth.user.role === 'MANAGER';
     const canManage = auth.user.role === 'MANAGER';
+
+    const urlTab = useMemo(() => {
+        const search = page.url.split('?')[1] ?? '';
+        return new URLSearchParams(search).get('tab') ?? '';
+    }, [page.url]);
+
+    const [activeTab, setActiveTab] = useState<PurchasingTab>(() => {
+        if (urlTab === 'purchases') return 'purchases';
+        if (urlTab === 'suppliers') return 'suppliers';
+        if (urlTab === 'plans') return 'approvals';
+        return 'plan';
+    });
+
+    useEffect(() => {
+        if (urlTab === 'purchases') setActiveTab('purchases');
+        else if (urlTab === 'suppliers') setActiveTab('suppliers');
+        else if (urlTab === 'plans') setActiveTab('approvals');
+        else setActiveTab('plan');
+    }, [urlTab]);
+
+    const [periodMode, setPeriodMode] = useState<'mingguan' | 'bulanan'>(
+        'mingguan',
+    );
+    const [showCreateRec, setShowCreateRec] = useState(false);
+
     const [suppliers, setSuppliers] = useState<Supplier[]>([]);
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
     const [recommendations, setRecommendations] = useState<Recommendation[]>(
@@ -50,6 +125,9 @@ export default function PurchasingPage() {
     );
     const [plans, setPlans] = useState<Plan[]>([]);
     const [schedules, setSchedules] = useState<Schedule[]>([]);
+    const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
+
+    // Forms state
     const [supplierName, setSupplierName] = useState('');
     const [leadTime, setLeadTime] = useState('1');
     const [contact, setContact] = useState('');
@@ -57,17 +135,23 @@ export default function PurchasingPage() {
     const [selectedRecommendations, setSelectedRecommendations] = useState<
         string[]
     >([]);
+    const [unitEstimates, setUnitEstimates] = useState<Record<string, number>>(
+        {},
+    );
+
     const [recIngredientId, setRecIngredientId] = useState('');
     const [recScheduleId, setRecScheduleId] = useState('');
     const [cycleDemand, setCycleDemand] = useState('');
     const [safetyStock, setSafetyStock] = useState('');
     const [usableStock, setUsableStock] = useState('');
     const [recommendedQuantity, setRecommendedQuantity] = useState('');
+
     const [supplierId, setSupplierId] = useState('');
     const [ingredientId, setIngredientId] = useState('');
     const [planId, setPlanId] = useState('');
     const [quantity, setQuantity] = useState('');
     const [unitPrice, setUnitPrice] = useState('');
+
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
@@ -80,23 +164,29 @@ export default function PurchasingPage() {
                 recommendationResponse,
                 planResponse,
                 scheduleResponse,
+                purchaseResponse,
             ] = await Promise.all([
                 frsApi<PageData<Supplier>>('/api/suppliers'),
                 frsApi<PageData<Ingredient>>('/api/ingredients'),
                 frsApi<PageData<Recommendation>>('/api/recommendations'),
                 frsApi<PageData<Plan>>('/api/purchase-plans'),
                 frsApi<Schedule[]>('/api/purchase-schedules'),
+                frsApi<PageData<PurchaseRecord>>('/api/purchases'),
             ]);
             setSuppliers(supplierResponse.data);
             setIngredients(ingredientResponse.data);
             setRecommendations(recommendationResponse.data);
             setPlans(planResponse.data);
             setSchedules(scheduleResponse);
-            if (!supplierId && supplierResponse.data.length)
+            setPurchases(purchaseResponse.data);
+
+            if (!supplierId && supplierResponse.data.length) {
                 setSupplierId(supplierResponse.data[0].supplier_id);
-            if (!ingredientId && ingredientResponse.data.length)
+            }
+            if (!ingredientId && ingredientResponse.data.length) {
                 setIngredientId(ingredientResponse.data[0].ingredient_id);
-            if (!planId && planResponse.data.length)
+            }
+            if (!planId && planResponse.data.length) {
                 setPlanId(
                     String(
                         planResponse.data.find(
@@ -104,11 +194,17 @@ export default function PurchasingPage() {
                         )?.id ?? '',
                     ),
                 );
-            if (!recIngredientId && ingredientResponse.data.length)
+            }
+            if (!recIngredientId && ingredientResponse.data.length) {
                 setRecIngredientId(ingredientResponse.data[0].ingredient_id);
+            }
             if (!recScheduleId && scheduleResponse.length) {
-                const schedule = scheduleResponse.find((item) => item.aktif);
-                if (schedule) setRecScheduleId(String(schedule.schedule_id));
+                const activeSchedule = scheduleResponse.find(
+                    (item) => item.aktif,
+                );
+                if (activeSchedule) {
+                    setRecScheduleId(String(activeSchedule.schedule_id));
+                }
             }
         } catch (reason) {
             setError(errorMessage(reason));
@@ -119,69 +215,61 @@ export default function PurchasingPage() {
         void load();
     }, [load]);
 
-    async function createSupplier(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        setBusy(true);
-        setError('');
-        setMessage('');
-        try {
-            await frsApi('/api/suppliers', {
-                method: 'POST',
-                body: JSON.stringify({
-                    supplier_id: newFrsId('SUP', false),
-                    nama_supplier: supplierName,
-                    lama_pengiriman: Number(leadTime),
-                    kontak: contact || null,
-                }),
-            });
-            setSupplierName('');
-            setContact('');
-            setMessage('Supplier berhasil ditambahkan.');
-            await load();
-        } catch (reason) {
-            setError(errorMessage(reason));
-        } finally {
-            setBusy(false);
-        }
+    const dateRangeLabel = useMemo(() => {
+        const start = new Date();
+        const end = new Date(
+            Date.now() + (periodMode === 'mingguan' ? 6 : 29) * 86_400_000,
+        );
+        const fmt = new Intl.DateTimeFormat('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        });
+        return `${start.getDate()} – ${fmt.format(end)}`;
+    }, [periodMode]);
+
+    const totalSelectedEstimate = useMemo(() => {
+        return recommendations
+            .filter((item) =>
+                selectedRecommendations.includes(item.recommendation_id),
+            )
+            .reduce((sum, item) => {
+                const price = unitEstimates[item.recommendation_id] ?? 0;
+                return sum + Number(item.jumlah_disarankan) * price;
+            }, 0);
+    }, [recommendations, selectedRecommendations, unitEstimates]);
+
+    function toggleRecommendation(id: string) {
+        setSelectedRecommendations((current) =>
+            current.includes(id)
+                ? current.filter((item) => item !== id)
+                : [...current, id],
+        );
     }
 
-    async function createSchedule(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        setBusy(true);
-        setError('');
-        setMessage('');
-        try {
-            await frsApi('/api/purchase-schedules', {
-                method: 'POST',
-                body: JSON.stringify({ hari_pembelian: day, aktif: true }),
-            });
-            setMessage('Jadwal tinjau berhasil ditambahkan.');
-            await load();
-        } catch (reason) {
-            setError(errorMessage(reason));
-        } finally {
-            setBusy(false);
-        }
-    }
-
-    async function createPlan(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    async function createPlan() {
+        if (selectedRecommendations.length === 0) return;
         setBusy(true);
         setError('');
         setMessage('');
         const today = new Date().toISOString().slice(0, 10);
+        const end = new Date(
+            Date.now() + (periodMode === 'mingguan' ? 6 : 29) * 86_400_000,
+        )
+            .toISOString()
+            .slice(0, 10);
         try {
             await frsApi('/api/purchase-plans', {
                 method: 'POST',
                 body: JSON.stringify({
                     tanggal_evaluasi: today,
                     periode_mulai: today,
-                    periode_selesai: today,
+                    periode_selesai: end,
                     recommendation_ids: selectedRecommendations,
                 }),
             });
             setSelectedRecommendations([]);
-            setMessage('Purchase plan dikirim untuk persetujuan manager.');
+            setMessage('Purchase plan berhasil diajukan ke Manager.');
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -213,8 +301,9 @@ export default function PurchasingPage() {
             setSafetyStock('');
             setUsableStock('');
             setRecommendedQuantity('');
+            setShowCreateRec(false);
             setMessage(
-                'Hasil evaluasi tersimpan. Target stok dihitung dari kebutuhan siklus + safety stock.',
+                'Rekomendasi pembelian berhasil ditambahkan ke tabel Purchase Plan.',
             );
             await load();
         } catch (reason) {
@@ -237,13 +326,13 @@ export default function PurchasingPage() {
                                   plan.tanggal_beli_disarankan ||
                                   new Date().toISOString().slice(0, 10),
                           }
-                        : { alasan: 'Ditolak melalui panel pembelian.' },
+                        : { alasan: 'Ditolak melalui panel Purchase Plan.' },
                 ),
             });
             setMessage(
                 action === 'approve'
-                    ? 'Purchase plan disetujui.'
-                    : 'Purchase plan ditolak.',
+                    ? `Purchase plan #${plan.id} disetujui.`
+                    : `Purchase plan #${plan.id} ditolak.`,
             );
             await load();
         } catch (reason) {
@@ -277,6 +366,7 @@ export default function PurchasingPage() {
             setQuantity('');
             setUnitPrice('');
             setMessage('Transaksi pembelian berhasil dicatat.');
+            await load();
         } catch (reason) {
             setError(errorMessage(reason));
         } finally {
@@ -284,397 +374,581 @@ export default function PurchasingPage() {
         }
     }
 
-    function selectRecommendation(id: string) {
-        setSelectedRecommendations((current) =>
-            current.includes(id)
-                ? current.filter((item) => item !== id)
-                : [...current, id],
-        );
+    async function createSupplier(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi('/api/suppliers', {
+                method: 'POST',
+                body: JSON.stringify({
+                    supplier_id: newFrsId('SUP', false),
+                    nama_supplier: supplierName,
+                    lama_pengiriman: Number(leadTime),
+                    kontak: contact || null,
+                }),
+            });
+            setSupplierName('');
+            setContact('');
+            setMessage('Supplier baru berhasil ditambahkan.');
+            await load();
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
     }
+
+    async function createSchedule(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi('/api/purchase-schedules', {
+                method: 'POST',
+                body: JSON.stringify({ hari_pembelian: day, aktif: true }),
+            });
+            setMessage('Jadwal tinjau pembelian berhasil ditambahkan.');
+            await load();
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const pendingPlansCount = plans.filter(
+        (p) => p.status === 'MENUNGGU',
+    ).length;
 
     return (
         <>
-            <Head title="Pengadaan dan pembelian" />
-            <main className="space-y-7 p-4 md:p-8">
+            <Head title="Purchase Plan & Pengadaan" />
+            <main className="frs-page space-y-6 p-5 md:p-7">
+                {/* Header matching Reference Panel 5 */}
                 <PageHeading
-                    eyebrow="PENGADAAN"
-                    title="Pembelian"
-                    description="Kelola pemasok, jadwal tinjau, persetujuan rencana pembelian, dan transaksi pengadaan."
+                    title="Purchase Plan"
+                    description="Rencana pembelian bahan baku berdasarkan prediksi kebutuhan"
+                    action={
+                        <>
+                            <select
+                                aria-label="Periode purchase plan"
+                                value={periodMode}
+                                onChange={(e) =>
+                                    setPeriodMode(
+                                        e.target.value as
+                                            | 'mingguan'
+                                            | 'bulanan',
+                                    )
+                                }
+                                className="h-10 rounded-xl border border-[#dce4da] bg-white px-3.5 text-xs font-semibold text-[#2a3b30] shadow-2xs outline-none focus:border-[#1f5a37]"
+                            >
+                                <option value="mingguan">
+                                    Periode: Mingguan
+                                </option>
+                                <option value="bulanan">
+                                    Periode: Bulanan
+                                </option>
+                            </select>
+                            <div className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#dce4da] bg-white px-3.5 text-xs font-semibold text-[#2a3b30] shadow-2xs">
+                                <Calendar className="size-3.5 text-[#1f5a37]" />
+                                {dateRangeLabel}
+                            </div>
+                            {canPurchase && (
+                                <Button
+                                    type="button"
+                                    onClick={() => {
+                                        setActiveTab('plan');
+                                        setShowCreateRec((prev) => !prev);
+                                    }}
+                                    className="h-10 rounded-xl bg-[#1f5a37] px-4 text-xs font-semibold text-white hover:bg-[#17462a]"
+                                >
+                                    <Plus className="size-4" />
+                                    Buat Plan
+                                </Button>
+                            )}
+                        </>
+                    }
                 />
+
+                {/* Sub-navigation Tabs */}
+                <div className="flex flex-wrap gap-2">
+                    {[
+                        {
+                            id: 'plan' as const,
+                            label: `Rekomendasi (${recommendations.length})`,
+                            icon: ClipboardCheck,
+                        },
+                        {
+                            id: 'approvals' as const,
+                            label: `Daftar Plan (${pendingPlansCount} menunggu)`,
+                            icon: Check,
+                        },
+                        {
+                            id: 'purchases' as const,
+                            label: `Pembelian (${purchases.length})`,
+                            icon: ShoppingCart,
+                        },
+                        {
+                            id: 'suppliers' as const,
+                            label: `Supplier & Jadwal (${suppliers.length})`,
+                            icon: Truck,
+                        },
+                    ].map(({ id, label, icon: Icon }) => (
+                        <button
+                            key={id}
+                            type="button"
+                            onClick={() => setActiveTab(id)}
+                            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                                activeTab === id
+                                    ? 'bg-[#1f5a37] text-white shadow-xs'
+                                    : 'border border-[#dce4da] bg-white text-[#415347] hover:bg-[#ebf2e9]'
+                            }`}
+                        >
+                            <Icon className="size-3.5" />
+                            {label}
+                        </button>
+                    ))}
+                </div>
+
                 <Notice message={message} />
                 <Notice message={error} tone="error" />
-                <section className="grid gap-5 xl:grid-cols-2">
-                    <div className="rounded-2xl border bg-card p-5">
-                        <div className="mb-4 flex items-center gap-2">
-                            <Truck className="size-5 text-emerald-700" />
-                            <div>
-                                <h2 className="font-semibold">Pemasok</h2>
-                                <p className="text-sm text-muted-foreground">
-                                    Waktu pengiriman membantu perencanaan bahan.
-                                </p>
-                            </div>
-                        </div>
-                        {canPurchase && (
+
+                {/* ====================================================== */}
+                {/* TAB 1: PURCHASE PLAN TABLE (Exact Reference Panel 5)   */}
+                {/* ====================================================== */}
+                {activeTab === 'plan' && (
+                    <div className="space-y-5">
+                        {showCreateRec && canPurchase && (
                             <form
-                                onSubmit={createSupplier}
-                                className="grid gap-3 sm:grid-cols-2"
+                                onSubmit={createRecommendation}
+                                className="frs-panel p-5"
                             >
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Nama supplier
-                                    <Input
-                                        required
-                                        value={supplierName}
-                                        onChange={(event) =>
-                                            setSupplierName(event.target.value)
-                                        }
-                                    />
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Lead time (hari)
-                                    <Input
-                                        required
-                                        min="0"
-                                        type="number"
-                                        value={leadTime}
-                                        onChange={(event) =>
-                                            setLeadTime(event.target.value)
-                                        }
-                                    />
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium sm:col-span-2">
-                                    Kontak
-                                    <Input
-                                        value={contact}
-                                        onChange={(event) =>
-                                            setContact(event.target.value)
-                                        }
-                                        placeholder="Telepon atau email"
-                                    />
-                                </label>
-                                <Button
-                                    disabled={busy}
-                                    className="sm:col-span-2"
-                                >
-                                    Tambah pemasok
-                                </Button>
-                            </form>
-                        )}
-                        <div className="mt-5 divide-y border-t">
-                            {suppliers.map((supplier) => (
-                                <div
-                                    key={supplier.supplier_id}
-                                    className="flex justify-between gap-3 py-3 text-sm"
-                                >
-                                    <span className="font-medium">
-                                        {supplier.nama_supplier}
-                                        <small className="ml-2 text-muted-foreground">
-                                            {supplier.supplier_id}
-                                        </small>
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                        {supplier.lama_pengiriman} hari
-                                    </span>
-                                </div>
-                            ))}
-                            {suppliers.length === 0 && (
-                                <p className="py-4 text-sm text-muted-foreground">
-                                    Belum ada supplier.
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                    {canManage && (
-                        <form
-                            onSubmit={createSchedule}
-                            className="rounded-2xl border bg-card p-5"
-                        >
-                            <div className="mb-4 flex items-center gap-2">
-                                <CalendarDays className="size-5 text-sky-700" />
-                                <div>
-                                    <h2 className="font-semibold">
-                                        Jadwal pembelian
-                                    </h2>
-                                    <p className="text-sm text-muted-foreground">
-                                        Siklus mengikuti jadwal review FRS.
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex gap-3">
-                                <select
-                                    className="h-10 flex-1 rounded-md border bg-background px-3 text-sm"
-                                    value={day}
-                                    onChange={(event) =>
-                                        setDay(event.target.value)
-                                    }
-                                >
-                                    <option value="MINGGU">
-                                        Minggu · siklus 3 hari
-                                    </option>
-                                    <option value="RABU">
-                                        Rabu · siklus 2 hari
-                                    </option>
-                                    <option value="JUMAT">
-                                        Jumat · siklus 2 hari
-                                    </option>
-                                </select>
-                                <Button disabled={busy}>Tambah jadwal</Button>
-                            </div>
-                            <div className="mt-5 divide-y border-t">
-                                {schedules.map((schedule) => (
-                                    <div
-                                        key={schedule.schedule_id}
-                                        className="flex justify-between py-3 text-sm"
-                                    >
-                                        <span>
-                                            {schedule.hari_pembelian}
-                                            <small className="ml-2 text-muted-foreground">
-                                                {schedule.schedule_id}
-                                            </small>
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {schedule.panjang_siklus_hari} hari
-                                            ·{' '}
-                                            {schedule.aktif
-                                                ? 'Aktif'
-                                                : 'Nonaktif'}
-                                        </span>
+                                <div className="mb-4 flex items-center justify-between">
+                                    <div>
+                                        <h2 className="text-base font-bold text-[#17241b]">
+                                            Tambah Item Evaluasi Pembelian
+                                        </h2>
+                                        <p className="text-xs text-[#647569]">
+                                            Masukkan hasil prediksi kebutuhan
+                                            siklus dan stok layak pakai saat ini
+                                        </p>
                                     </div>
-                                ))}
-                            </div>
-                        </form>
-                    )}
-                </section>
-                <section className="grid gap-5 xl:grid-cols-2">
-                    {canPurchase && (
-                        <form
-                            onSubmit={createRecommendation}
-                            className="rounded-2xl border bg-card p-5"
-                        >
-                            <div className="mb-4">
-                                <h2 className="font-semibold">
-                                    Catat hasil evaluasi
-                                </h2>
-                                <p className="text-sm text-muted-foreground">
-                                    Masukkan hasil perhitungan pembelian; target
-                                    stok dihitung otomatis.
-                                </p>
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Bahan
-                                    <select
-                                        required
-                                        className="h-10 w-full rounded-md border bg-background px-3"
-                                        value={recIngredientId}
-                                        onChange={(event) =>
-                                            setRecIngredientId(
-                                                event.target.value,
-                                            )
-                                        }
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowCreateRec(false)}
+                                        className="rounded-lg p-1.5 text-[#6b7c71] hover:bg-[#eef2ec]"
                                     >
-                                        <option value="">Pilih bahan</option>
-                                        {ingredients.map((item) => (
-                                            <option
-                                                key={item.ingredient_id}
-                                                value={item.ingredient_id}
-                                            >
-                                                {item.nama_bahan}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Jadwal
-                                    <select
-                                        required
-                                        className="h-10 w-full rounded-md border bg-background px-3"
-                                        value={recScheduleId}
-                                        onChange={(event) =>
-                                            setRecScheduleId(event.target.value)
-                                        }
-                                    >
-                                        <option value="">
-                                            Pilih jadwal aktif
-                                        </option>
-                                        {schedules
-                                            .filter(
-                                                (schedule) => schedule.aktif,
-                                            )
-                                            .map((item) => (
-                                                <option
-                                                    key={item.schedule_id}
-                                                    value={item.schedule_id}
-                                                >
-                                                    {item.hari_pembelian} ·{' '}
-                                                    {item.panjang_siklus_hari}{' '}
-                                                    hari
-                                                </option>
-                                            ))}
-                                    </select>
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Kebutuhan siklus
-                                    <Input
-                                        required
-                                        min="0"
-                                        step="0.0001"
-                                        type="number"
-                                        value={cycleDemand}
-                                        onChange={(event) =>
-                                            setCycleDemand(event.target.value)
-                                        }
-                                    />
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Safety stock
-                                    <Input
-                                        required
-                                        min="0"
-                                        step="0.0001"
-                                        type="number"
-                                        value={safetyStock}
-                                        onChange={(event) =>
-                                            setSafetyStock(event.target.value)
-                                        }
-                                    />
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Stok layak pakai
-                                    <Input
-                                        required
-                                        min="0"
-                                        step="0.0001"
-                                        type="number"
-                                        value={usableStock}
-                                        onChange={(event) =>
-                                            setUsableStock(event.target.value)
-                                        }
-                                    />
-                                </label>
-                                <label className="space-y-1.5 text-sm font-medium">
-                                    Jumlah disarankan
-                                    <Input
-                                        required
-                                        min="0"
-                                        step="0.0001"
-                                        type="number"
-                                        value={recommendedQuantity}
-                                        onChange={(event) =>
-                                            setRecommendedQuantity(
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                </label>
-                                <Button
-                                    className="sm:col-span-2"
-                                    disabled={
-                                        busy ||
-                                        !ingredients.length ||
-                                        !schedules.some(
-                                            (schedule) => schedule.aktif,
-                                        )
-                                    }
-                                >
-                                    Simpan hasil evaluasi
-                                </Button>
-                            </div>
-                        </form>
-                    )}
-                    {canPurchase && (
-                        <form
-                            onSubmit={createPlan}
-                            className="overflow-hidden rounded-2xl border bg-card"
-                        >
-                            <div className="flex items-center gap-2 border-b p-5">
-                                <ClipboardCheck className="size-5 text-emerald-700" />
-                                <div>
-                                    <h2 className="font-semibold">
-                                        Ajukan purchase plan
-                                    </h2>
-                                    <p className="text-sm text-muted-foreground">
-                                        Pilih rekomendasi yang belum terikat ke
-                                        rencana lain.
-                                    </p>
+                                        <X className="size-4" />
+                                    </button>
                                 </div>
-                            </div>
-                            <div className="max-h-72 divide-y overflow-y-auto">
-                                {recommendations.map((item) => (
-                                    <label
-                                        key={item.recommendation_id}
-                                        className="flex cursor-pointer items-center gap-3 px-5 py-3 hover:bg-muted/30"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedRecommendations.includes(
-                                                item.recommendation_id,
-                                            )}
-                                            onChange={() =>
-                                                selectRecommendation(
-                                                    item.recommendation_id,
+                                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                        Bahan Baku
+                                        <select
+                                            required
+                                            className="frs-select"
+                                            value={recIngredientId}
+                                            onChange={(e) =>
+                                                setRecIngredientId(
+                                                    e.target.value,
                                                 )
                                             }
-                                            className="size-4 accent-emerald-700"
-                                        />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block font-medium">
-                                                {item.nama_bahan}
-                                            </span>
-                                            <span className="text-xs text-muted-foreground">
-                                                Evaluasi {item.tanggal_evaluasi}{' '}
-                                                · {item.jumlah_disarankan}{' '}
-                                                {item.satuan}
-                                            </span>
-                                        </span>
+                                        >
+                                            <option value="">
+                                                Pilih bahan
+                                            </option>
+                                            {ingredients.map((item) => (
+                                                <option
+                                                    key={item.ingredient_id}
+                                                    value={item.ingredient_id}
+                                                >
+                                                    {item.nama_bahan} (
+                                                    {item.satuan})
+                                                </option>
+                                            ))}
+                                        </select>
                                     </label>
-                                ))}
-                                {recommendations.length === 0 && (
-                                    <p className="p-6 text-sm text-muted-foreground">
-                                        Tidak ada rekomendasi lepas. Buat
-                                        rekomendasi dari hasil evaluasi stok
-                                        terlebih dahulu.
-                                    </p>
-                                )}
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                        Jadwal Siklus
+                                        <select
+                                            required
+                                            className="frs-select"
+                                            value={recScheduleId}
+                                            onChange={(e) =>
+                                                setRecScheduleId(e.target.value)
+                                            }
+                                        >
+                                            <option value="">
+                                                Pilih jadwal aktif
+                                            </option>
+                                            {schedules
+                                                .filter((s) => s.aktif)
+                                                .map((item) => (
+                                                    <option
+                                                        key={item.schedule_id}
+                                                        value={item.schedule_id}
+                                                    >
+                                                        {item.hari_pembelian} ·{' '}
+                                                        {
+                                                            item.panjang_siklus_hari
+                                                        }{' '}
+                                                        hari
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </label>
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                        Kebutuhan Prediksi
+                                        <Input
+                                            required
+                                            min="0"
+                                            step="0.01"
+                                            type="number"
+                                            value={cycleDemand}
+                                            onChange={(e) =>
+                                                setCycleDemand(e.target.value)
+                                            }
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                        Safety Stock
+                                        <Input
+                                            required
+                                            min="0"
+                                            step="0.01"
+                                            type="number"
+                                            value={safetyStock}
+                                            onChange={(e) =>
+                                                setSafetyStock(e.target.value)
+                                            }
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                        Stok Saat Ini (Layak Pakai)
+                                        <Input
+                                            required
+                                            min="0"
+                                            step="0.01"
+                                            type="number"
+                                            value={usableStock}
+                                            onChange={(e) =>
+                                                setUsableStock(e.target.value)
+                                            }
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                        Kebutuhan Beli Disarankan
+                                        <Input
+                                            required
+                                            min="0"
+                                            step="0.01"
+                                            type="number"
+                                            value={recommendedQuantity}
+                                            onChange={(e) =>
+                                                setRecommendedQuantity(
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <div className="flex items-end lg:col-span-2">
+                                        <Button
+                                            type="submit"
+                                            disabled={
+                                                busy ||
+                                                !ingredients.length ||
+                                                !schedules.some((s) => s.aktif)
+                                            }
+                                            className="h-10 w-full rounded-xl bg-[#1f5a37] text-xs font-semibold text-white hover:bg-[#17462a]"
+                                        >
+                                            Simpan ke Rekomendasi
+                                        </Button>
+                                    </div>
+                                </div>
+                            </form>
+                        )}
+
+                        <section className="frs-panel overflow-hidden">
+                            <div className="border-b border-[#edf1ec] px-5 py-4">
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Rekomendasi Pembelian{' '}
+                                    <span className="font-normal text-[#647569]">
+                                        (Berdasarkan Prediksi Menu)
+                                    </span>
+                                </h2>
                             </div>
-                            <div className="border-t p-5">
-                                <Button
-                                    disabled={
-                                        busy ||
-                                        selectedRecommendations.length === 0
-                                    }
-                                >
-                                    <ClipboardCheck className="size-4" />
-                                    Kirim untuk persetujuan
-                                </Button>
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[760px] text-left text-sm">
+                                    <thead className="bg-[#f7f9f6] text-xs font-semibold text-[#5d6e63]">
+                                        <tr>
+                                            <th className="w-12 px-5 py-3.5">
+                                                <input
+                                                    type="checkbox"
+                                                    aria-label="Pilih semua item"
+                                                    checked={
+                                                        recommendations.length >
+                                                            0 &&
+                                                        selectedRecommendations.length ===
+                                                            recommendations.length
+                                                    }
+                                                    onChange={(e) =>
+                                                        setSelectedRecommendations(
+                                                            e.target.checked
+                                                                ? recommendations.map(
+                                                                      (r) =>
+                                                                          r.recommendation_id,
+                                                                  )
+                                                                : [],
+                                                        )
+                                                    }
+                                                    className="size-4 rounded accent-[#1f5a37]"
+                                                />
+                                            </th>
+                                            <th className="px-3 py-3.5">
+                                                Bahan Baku
+                                            </th>
+                                            <th className="px-4 py-3.5 text-right">
+                                                Kebutuhan Prediksi
+                                            </th>
+                                            <th className="px-4 py-3.5 text-right">
+                                                Stok Saat Ini
+                                            </th>
+                                            <th className="px-4 py-3.5 text-right">
+                                                Kebutuhan Beli
+                                            </th>
+                                            <th className="px-5 py-3.5 text-right">
+                                                Estimasi Biaya
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#edf1ec]">
+                                        {recommendations.map((item) => {
+                                            const checked =
+                                                selectedRecommendations.includes(
+                                                    item.recommendation_id,
+                                                );
+                                            const visual = getIngredientVisual(
+                                                item.nama_bahan,
+                                            );
+                                            const estUnitPrice =
+                                                unitEstimates[
+                                                    item.recommendation_id
+                                                ] ?? 0;
+                                            const estTotal =
+                                                Number(item.jumlah_disarankan) *
+                                                estUnitPrice;
+
+                                            return (
+                                                <tr
+                                                    key={item.recommendation_id}
+                                                    className={
+                                                        checked
+                                                            ? 'bg-[#f4f9f3]'
+                                                            : 'hover:bg-[#fafcfa]'
+                                                    }
+                                                >
+                                                    <td className="px-5 py-3.5">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            onChange={() =>
+                                                                toggleRecommendation(
+                                                                    item.recommendation_id,
+                                                                )
+                                                            }
+                                                            className="size-4 rounded accent-[#1f5a37]"
+                                                        />
+                                                    </td>
+                                                    <td className="px-3 py-3.5">
+                                                        <div className="flex items-center gap-3">
+                                                            <span
+                                                                className={`flex size-9 items-center justify-center rounded-xl text-base ${visual.bg}`}
+                                                            >
+                                                                {visual.emoji}
+                                                            </span>
+                                                            <div>
+                                                                <p className="font-semibold text-[#17241b]">
+                                                                    {
+                                                                        item.nama_bahan
+                                                                    }
+                                                                </p>
+                                                                <p className="text-[11px] text-[#738378]">
+                                                                    Evaluasi{' '}
+                                                                    {formatIdDate(
+                                                                        item.tanggal_evaluasi,
+                                                                    )}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-right text-[#35463b]">
+                                                        {formatIdNumber(
+                                                            item.kebutuhan_siklus,
+                                                        )}{' '}
+                                                        {item.satuan}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-right text-[#35463b]">
+                                                        {formatIdNumber(
+                                                            item.stok_layak_pakai,
+                                                        )}{' '}
+                                                        {item.satuan}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-right font-bold text-[#1f5a37]">
+                                                        {formatIdNumber(
+                                                            item.jumlah_disarankan,
+                                                        )}{' '}
+                                                        {item.satuan}
+                                                    </td>
+                                                    <td className="px-5 py-3.5 text-right">
+                                                        <div className="flex items-center justify-end gap-2">
+                                                            <Input
+                                                                type="number"
+                                                                min="0"
+                                                                step="500"
+                                                                placeholder="Harga/satuan"
+                                                                aria-label={`Estimasi harga per ${item.satuan} untuk ${item.nama_bahan}`}
+                                                                value={
+                                                                    estUnitPrice ||
+                                                                    ''
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setUnitEstimates(
+                                                                        (
+                                                                            prev,
+                                                                        ) => ({
+                                                                            ...prev,
+                                                                            [item.recommendation_id]:
+                                                                                Number(
+                                                                                    e
+                                                                                        .target
+                                                                                        .value,
+                                                                                ) ||
+                                                                                0,
+                                                                        }),
+                                                                    )
+                                                                }
+                                                                className="h-8 w-28 rounded-lg border-[#dce4da] text-right text-xs"
+                                                            />
+                                                            <span className="min-w-[96px] font-bold text-[#17241b]">
+                                                                {formatRupiah(
+                                                                    estTotal,
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+
+                                        {recommendations.length === 0 && (
+                                            <tr>
+                                                <td
+                                                    colSpan={6}
+                                                    className="px-5 py-12 text-center text-sm text-[#6b7c71]"
+                                                >
+                                                    Belum ada rekomendasi
+                                                    pembelian lepas. Klik{' '}
+                                                    <strong>+ Buat Plan</strong>{' '}
+                                                    untuk menambahkan hasil
+                                                    evaluasi baru.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
                             </div>
-                        </form>
-                    )}
-                    <div className="overflow-hidden rounded-2xl border bg-card">
-                        <div className="border-b p-5">
-                            <h2 className="font-semibold">Purchase plan</h2>
-                            <p className="text-sm text-muted-foreground">
-                                Manager menyetujui atau menolak rencana
-                                pembelian.
+
+                            {/* Footer Action Bar matching Reference Panel 5 */}
+                            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#edf1ec] bg-[#fafcfa] px-5 py-4">
+                                <span className="text-sm font-medium text-[#4d5f53]">
+                                    {selectedRecommendations.length} item
+                                    dipilih
+                                </span>
+                                <div className="flex flex-wrap items-center gap-4">
+                                    <span className="text-sm text-[#4d5f53]">
+                                        Total Estimasi:{' '}
+                                        <strong className="text-base text-[#142319]">
+                                            {formatRupiah(
+                                                totalSelectedEstimate,
+                                            )}
+                                        </strong>
+                                    </span>
+                                    {canPurchase && (
+                                        <Button
+                                            type="button"
+                                            disabled={
+                                                busy ||
+                                                selectedRecommendations.length ===
+                                                    0
+                                            }
+                                            onClick={() => void createPlan()}
+                                            className="h-10 rounded-xl bg-[#1f5a37] px-5 text-sm font-semibold text-white hover:bg-[#17462a]"
+                                        >
+                                            <Send className="size-4" />
+                                            Ajukan ke Manager
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                )}
+
+                {/* ====================================================== */}
+                {/* TAB 2: DAFTAR PURCHASE PLAN & PERSETUJUAN MANAGER      */}
+                {/* ====================================================== */}
+                {activeTab === 'approvals' && (
+                    <section className="frs-panel overflow-hidden">
+                        <div className="border-b border-[#edf1ec] px-5 py-4">
+                            <h2 className="text-base font-bold text-[#17241b]">
+                                Daftar Purchase Plan & Persetujuan
+                            </h2>
+                            <p className="text-xs text-[#647569]">
+                                Manager dapat menyetujui atau menolak purchase
+                                plan yang diajukan oleh Purchasing Staff
                             </p>
                         </div>
-                        <div className="divide-y">
+                        <div className="divide-y divide-[#edf1ec]">
                             {plans.map((plan) => (
                                 <div
                                     key={plan.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 p-5"
+                                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
                                 >
                                     <div>
-                                        <p className="font-medium">
-                                            Rencana #{plan.id}
+                                        <p className="text-sm font-bold text-[#17241b]">
+                                            Purchase Plan #{plan.id}
                                         </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            Evaluasi {plan.tanggal_evaluasi} ·
-                                            periode {plan.periode_mulai}–
-                                            {plan.periode_selesai}
+                                        <p className="mt-0.5 text-xs text-[#647569]">
+                                            Evaluasi{' '}
+                                            {formatIdDate(
+                                                plan.tanggal_evaluasi,
+                                            )}{' '}
+                                            · Periode{' '}
+                                            {formatIdDate(plan.periode_mulai)} –{' '}
+                                            {formatIdDate(plan.periode_selesai)}
                                         </p>
+                                        {plan.alasan_penolakan && (
+                                            <p className="mt-1 text-xs text-[#c93b2b]">
+                                                Alasan penolakan:{' '}
+                                                {plan.alasan_penolakan}
+                                            </p>
+                                        )}
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span
+                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                planStatusTone[plan.status] ??
+                                                'bg-muted text-muted-foreground'
+                                            }`}
+                                        >
                                             {plan.status}
                                         </span>
                                         {canManage &&
@@ -688,8 +962,9 @@ export default function PurchasingPage() {
                                                                 'approve',
                                                             )
                                                         }
+                                                        className="h-8 rounded-lg bg-[#1f5a37] text-xs font-semibold text-white hover:bg-[#17462a]"
                                                     >
-                                                        <Check className="size-4" />
+                                                        <Check className="size-3.5" />
                                                         Setujui
                                                     </Button>
                                                     <Button
@@ -701,6 +976,7 @@ export default function PurchasingPage() {
                                                                 'reject',
                                                             )
                                                         }
+                                                        className="h-8 rounded-lg border-[#dce4da] text-xs text-[#c93b2b] hover:bg-[#fdeceb]"
                                                     >
                                                         Tolak
                                                     </Button>
@@ -710,131 +986,364 @@ export default function PurchasingPage() {
                                 </div>
                             ))}
                             {plans.length === 0 && (
-                                <p className="p-6 text-sm text-muted-foreground">
-                                    Belum ada purchase plan.
+                                <p className="p-10 text-center text-sm text-[#6b7c71]">
+                                    Belum ada purchase plan yang diajukan.
                                 </p>
                             )}
                         </div>
-                    </div>
-                </section>
-                {canPurchase && (
-                    <form
-                        onSubmit={createPurchase}
-                        className="rounded-2xl border bg-card p-5"
-                    >
-                        <div className="mb-5">
-                            <h2 className="font-semibold">Catat pembelian</h2>
-                            <p className="text-sm text-muted-foreground">
-                                Catat satu item bahan pada transaksi ini.
-                            </p>
+                    </section>
+                )}
+
+                {/* ====================================================== */}
+                {/* TAB 3: TRANSAKSI PEMBELIAN                             */}
+                {/* ====================================================== */}
+                {activeTab === 'purchases' && (
+                    <section className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.85fr)]">
+                        <div className="frs-panel overflow-hidden">
+                            <div className="border-b border-[#edf1ec] px-5 py-4">
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Riwayat Transaksi Pembelian
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    Catatan pengadaan bahan baku dari pemasok
+                                </p>
+                            </div>
+                            <div className="divide-y divide-[#edf1ec]">
+                                {purchases.map((p) => (
+                                    <div
+                                        key={p.purchase_id}
+                                        className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm"
+                                    >
+                                        <div>
+                                            <p className="font-bold text-[#17241b]">
+                                                {p.nama_supplier}
+                                            </p>
+                                            <p className="text-xs text-[#647569]">
+                                                {p.purchase_id} ·{' '}
+                                                {formatIdDate(
+                                                    p.tanggal_pembelian,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <span className="font-bold text-[#1f5a37]">
+                                            {formatRupiah(p.harga_total ?? 0)}
+                                        </span>
+                                    </div>
+                                ))}
+                                {purchases.length === 0 && (
+                                    <p className="p-10 text-center text-sm text-[#6b7c71]">
+                                        Belum ada transaksi pembelian tercatat.
+                                    </p>
+                                )}
+                            </div>
                         </div>
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                            <label className="space-y-1.5 text-sm font-medium">
-                                Supplier
-                                <select
-                                    required
-                                    className="h-10 w-full rounded-md border bg-background px-3"
-                                    value={supplierId}
-                                    onChange={(event) =>
-                                        setSupplierId(event.target.value)
-                                    }
-                                >
-                                    <option value="">Pilih supplier</option>
-                                    {suppliers.map((item) => (
-                                        <option
-                                            key={item.supplier_id}
-                                            value={item.supplier_id}
-                                        >
-                                            {item.nama_supplier}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="space-y-1.5 text-sm font-medium">
-                                Bahan
-                                <select
-                                    required
-                                    className="h-10 w-full rounded-md border bg-background px-3"
-                                    value={ingredientId}
-                                    onChange={(event) =>
-                                        setIngredientId(event.target.value)
-                                    }
-                                >
-                                    <option value="">Pilih bahan</option>
-                                    {ingredients.map((item) => (
-                                        <option
-                                            key={item.ingredient_id}
-                                            value={item.ingredient_id}
-                                        >
-                                            {item.nama_bahan} ({item.satuan})
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="space-y-1.5 text-sm font-medium">
-                                Jumlah
-                                <Input
-                                    required
-                                    min="0.0001"
-                                    step="0.0001"
-                                    type="number"
-                                    value={quantity}
-                                    onChange={(event) =>
-                                        setQuantity(event.target.value)
-                                    }
-                                />
-                            </label>
-                            <label className="space-y-1.5 text-sm font-medium">
-                                Harga satuan (Rp)
-                                <Input
-                                    min="0"
-                                    step="1"
-                                    type="number"
-                                    value={unitPrice}
-                                    onChange={(event) =>
-                                        setUnitPrice(event.target.value)
-                                    }
-                                />
-                            </label>
-                            <label className="space-y-1.5 text-sm font-medium md:col-span-2">
-                                Purchase plan
-                                <select
-                                    className="h-10 w-full rounded-md border bg-background px-3"
-                                    value={planId}
-                                    onChange={(event) =>
-                                        setPlanId(event.target.value)
-                                    }
-                                >
-                                    <option value="">
-                                        Tanpa purchase plan
-                                    </option>
-                                    {plans
-                                        .filter(
-                                            (plan) =>
-                                                plan.status === 'DISETUJUI',
-                                        )
-                                        .map((plan) => (
+
+                        {canPurchase && (
+                            <form
+                                onSubmit={createPurchase}
+                                className="frs-panel h-fit space-y-4 p-5"
+                            >
+                                <div>
+                                    <h2 className="text-base font-bold text-[#17241b]">
+                                        Catat Pembelian Baru
+                                    </h2>
+                                    <p className="text-xs text-[#647569]">
+                                        Hubungkan ke supplier dan purchase plan
+                                        yang telah disetujui
+                                    </p>
+                                </div>
+                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Supplier
+                                    <select
+                                        required
+                                        className="frs-select"
+                                        value={supplierId}
+                                        onChange={(e) =>
+                                            setSupplierId(e.target.value)
+                                        }
+                                    >
+                                        <option value="">Pilih supplier</option>
+                                        {suppliers.map((item) => (
                                             <option
-                                                key={plan.id}
-                                                value={plan.id}
+                                                key={item.supplier_id}
+                                                value={item.supplier_id}
                                             >
-                                                Rencana #{plan.id}
+                                                {item.nama_supplier}
                                             </option>
                                         ))}
-                                </select>
-                            </label>
-                            <Button
-                                className="self-end md:col-span-2"
-                                disabled={
-                                    busy ||
-                                    !suppliers.length ||
-                                    !ingredients.length
-                                }
-                            >
-                                Simpan pembelian
-                            </Button>
+                                    </select>
+                                </label>
+                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Bahan Baku
+                                    <select
+                                        required
+                                        className="frs-select"
+                                        value={ingredientId}
+                                        onChange={(e) =>
+                                            setIngredientId(e.target.value)
+                                        }
+                                    >
+                                        <option value="">Pilih bahan</option>
+                                        {ingredients.map((item) => (
+                                            <option
+                                                key={item.ingredient_id}
+                                                value={item.ingredient_id}
+                                            >
+                                                {item.nama_bahan} ({item.satuan}
+                                                )
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                        Jumlah
+                                        <Input
+                                            required
+                                            min="0.0001"
+                                            step="0.01"
+                                            type="number"
+                                            value={quantity}
+                                            onChange={(e) =>
+                                                setQuantity(e.target.value)
+                                            }
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                        Harga Satuan (Rp)
+                                        <Input
+                                            min="0"
+                                            step="100"
+                                            type="number"
+                                            value={unitPrice}
+                                            onChange={(e) =>
+                                                setUnitPrice(e.target.value)
+                                            }
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                </div>
+                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    Purchase Plan (Opsional)
+                                    <select
+                                        className="frs-select"
+                                        value={planId}
+                                        onChange={(e) =>
+                                            setPlanId(e.target.value)
+                                        }
+                                    >
+                                        <option value="">
+                                            Tanpa purchase plan
+                                        </option>
+                                        {plans
+                                            .filter(
+                                                (p) => p.status === 'DISETUJUI',
+                                            )
+                                            .map((p) => (
+                                                <option key={p.id} value={p.id}>
+                                                    Purchase Plan #{p.id}
+                                                </option>
+                                            ))}
+                                    </select>
+                                </label>
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        busy ||
+                                        !suppliers.length ||
+                                        !ingredients.length
+                                    }
+                                    className="h-11 w-full rounded-xl bg-[#1f5a37] text-sm font-semibold text-white hover:bg-[#17462a]"
+                                >
+                                    Simpan Pembelian
+                                </Button>
+                            </form>
+                        )}
+                    </section>
+                )}
+
+                {/* ====================================================== */}
+                {/* TAB 4: SUPPLIER & JADWAL SIKLUS                        */}
+                {/* ====================================================== */}
+                {activeTab === 'suppliers' && (
+                    <section className="grid gap-5 xl:grid-cols-2">
+                        <div className="frs-panel p-5">
+                            <div className="mb-4 flex items-center gap-2.5">
+                                <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f4e7] text-[#1f5a37]">
+                                    <Truck className="size-4" />
+                                </span>
+                                <div>
+                                    <h2 className="text-base font-bold text-[#17241b]">
+                                        Daftar Supplier
+                                    </h2>
+                                    <p className="text-xs text-[#647569]">
+                                        Lead time pengiriman bahan baku
+                                    </p>
+                                </div>
+                            </div>
+
+                            {canPurchase && (
+                                <form
+                                    onSubmit={createSupplier}
+                                    className="grid gap-3 border-b border-[#edf1ec] pb-5 sm:grid-cols-2"
+                                >
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                        Nama Supplier
+                                        <Input
+                                            required
+                                            value={supplierName}
+                                            onChange={(e) =>
+                                                setSupplierName(e.target.value)
+                                            }
+                                            placeholder="PT Sumber Pangan"
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                        Lead Time (hari)
+                                        <Input
+                                            required
+                                            min="0"
+                                            type="number"
+                                            value={leadTime}
+                                            onChange={(e) =>
+                                                setLeadTime(e.target.value)
+                                            }
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-2">
+                                        Kontak
+                                        <Input
+                                            value={contact}
+                                            onChange={(e) =>
+                                                setContact(e.target.value)
+                                            }
+                                            placeholder="Telepon atau email supplier"
+                                            className="h-10 rounded-xl border-[#dce4da]"
+                                        />
+                                    </label>
+                                    <Button
+                                        type="submit"
+                                        disabled={busy}
+                                        className="h-10 rounded-xl bg-[#1f5a37] text-xs font-semibold text-white hover:bg-[#17462a] sm:col-span-2"
+                                    >
+                                        Tambah Supplier
+                                    </Button>
+                                </form>
+                            )}
+
+                            <div className="mt-2 divide-y divide-[#edf1ec]">
+                                {suppliers.map((s) => (
+                                    <div
+                                        key={s.supplier_id}
+                                        className="flex items-center justify-between gap-3 py-3 text-sm"
+                                    >
+                                        <div>
+                                            <p className="font-semibold text-[#17241b]">
+                                                {s.nama_supplier}
+                                            </p>
+                                            <p className="text-xs text-[#647569]">
+                                                {s.supplier_id}
+                                                {s.kontak
+                                                    ? ` · ${s.kontak}`
+                                                    : ''}
+                                            </p>
+                                        </div>
+                                        <span className="rounded-full bg-[#edf3eb] px-3 py-1 text-xs font-semibold text-[#235838]">
+                                            {s.lama_pengiriman} hari
+                                        </span>
+                                    </div>
+                                ))}
+                                {suppliers.length === 0 && (
+                                    <p className="py-6 text-center text-sm text-[#6b7c71]">
+                                        Belum ada supplier terdaftar.
+                                    </p>
+                                )}
+                            </div>
                         </div>
-                    </form>
+
+                        <div className="frs-panel p-5">
+                            <div className="mb-4 flex items-center gap-2.5">
+                                <span className="flex size-9 items-center justify-center rounded-xl bg-[#eef3ec] text-[#1f5a37]">
+                                    <CalendarDays className="size-4" />
+                                </span>
+                                <div>
+                                    <h2 className="text-base font-bold text-[#17241b]">
+                                        Jadwal Tinjau Pembelian
+                                    </h2>
+                                    <p className="text-xs text-[#647569]">
+                                        Siklus evaluasi stok FRS (Minggu / Rabu
+                                        / Jumat)
+                                    </p>
+                                </div>
+                            </div>
+
+                            {canManage && (
+                                <form
+                                    onSubmit={createSchedule}
+                                    className="flex gap-2.5 border-b border-[#edf1ec] pb-5"
+                                >
+                                    <select
+                                        className="frs-select flex-1"
+                                        value={day}
+                                        onChange={(e) => setDay(e.target.value)}
+                                    >
+                                        <option value="MINGGU">
+                                            Minggu · siklus 3 hari
+                                        </option>
+                                        <option value="RABU">
+                                            Rabu · siklus 2 hari
+                                        </option>
+                                        <option value="JUMAT">
+                                            Jumat · siklus 2 hari
+                                        </option>
+                                    </select>
+                                    <Button
+                                        type="submit"
+                                        disabled={busy}
+                                        className="h-10 rounded-xl bg-[#1f5a37] px-4 text-xs font-semibold text-white hover:bg-[#17462a]"
+                                    >
+                                        Tambah
+                                    </Button>
+                                </form>
+                            )}
+
+                            <div className="mt-2 divide-y divide-[#edf1ec]">
+                                {schedules.map((sc) => (
+                                    <div
+                                        key={sc.schedule_id}
+                                        className="flex items-center justify-between py-3 text-sm"
+                                    >
+                                        <div>
+                                            <p className="font-semibold text-[#17241b]">
+                                                {sc.hari_pembelian}
+                                            </p>
+                                            <p className="text-xs text-[#647569]">
+                                                Siklus {sc.panjang_siklus_hari}{' '}
+                                                hari
+                                            </p>
+                                        </div>
+                                        <span
+                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                sc.aktif
+                                                    ? 'bg-[#e8f4e7] text-[#1f5a37]'
+                                                    : 'bg-muted text-muted-foreground'
+                                            }`}
+                                        >
+                                            {sc.aktif ? 'Aktif' : 'Nonaktif'}
+                                        </span>
+                                    </div>
+                                ))}
+                                {schedules.length === 0 && (
+                                    <p className="py-6 text-center text-sm text-[#6b7c71]">
+                                        Belum ada jadwal pembelian.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    </section>
                 )}
             </main>
         </>
@@ -842,5 +1351,5 @@ export default function PurchasingPage() {
 }
 
 PurchasingPage.layout = {
-    breadcrumbs: [{ title: 'Pembelian', href: '/purchasing' }],
+    breadcrumbs: [{ title: 'Purchase Plan', href: '/purchasing' }],
 };

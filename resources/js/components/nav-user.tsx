@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { ChevronsUpDown } from 'lucide-react';
+import { ChevronDown, UserRound } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -11,9 +11,9 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { UserInfo } from '@/components/user-info';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { ROLE_META } from '@/lib/frs-media';
 
 export function NavUser() {
     const { auth } = usePage().props;
@@ -24,6 +24,11 @@ export function NavUser() {
         return null;
     }
 
+    const roleInfo = ROLE_META[auth.user.role ?? 'KASIR'] ?? {
+        label: auth.user.name,
+        shortLabel: auth.user.name,
+    };
+
     return (
         <SidebarMenu>
             <SidebarMenuItem>
@@ -31,22 +36,32 @@ export function NavUser() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
-                            className="group text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent"
+                            className="group h-12 rounded-xl px-2 text-[#1d2b22] hover:bg-[#eaf1e8] data-[state=open]:bg-[#eaf1e8] dark:text-sidebar-foreground"
                             data-test="sidebar-menu-button"
                         >
-                            <UserInfo user={auth.user} />
-                            <ChevronsUpDown className="ml-auto size-4" />
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#e3ece1] text-[#285338] dark:bg-sidebar-accent dark:text-emerald-300">
+                                <UserRound className="size-4" />
+                            </span>
+                            <div className="grid flex-1 text-left leading-tight">
+                                <span className="truncate text-sm font-semibold text-[#17241b] dark:text-foreground">
+                                    {roleInfo.shortLabel}
+                                </span>
+                                <span className="truncate text-xs text-[#647569] dark:text-muted-foreground">
+                                    {auth.user.email}
+                                </span>
+                            </div>
+                            <ChevronDown className="ml-auto size-4 text-[#738378]" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
-                        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+                        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-xl border-[#e4eae2]"
                         align="end"
                         side={
                             isMobile
                                 ? 'bottom'
                                 : state === 'collapsed'
                                   ? 'left'
-                                  : 'bottom'
+                                  : 'top'
                         }
                     >
                         <UserMenuContent user={auth.user} />
