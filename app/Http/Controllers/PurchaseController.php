@@ -12,6 +12,7 @@ class PurchaseController extends Controller
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('purchases')->join('suppliers', 'suppliers.supplier_id', '=', 'purchases.supplier_id')
             ->orderByDesc('tanggal_pembelian')->paginate(20, ['purchases.*', 'suppliers.nama_supplier']));
     }
@@ -71,6 +72,7 @@ class PurchaseController extends Controller
         $purchase = DB::table('purchases')->where('purchase_id', $purchaseId)->firstOrFail();
         $total = DB::table('purchase_details')->where('purchase_id', $purchaseId)
             ->selectRaw('SUM(jumlah * COALESCE(harga_satuan, 0)) as total')->value('total');
+
         return response()->json(['purchase_id' => $purchase->purchase_id, 'total' => (float) $total]);
     }
 }

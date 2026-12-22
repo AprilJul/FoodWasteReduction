@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IngredientController;
 use App\Http\Controllers\InventoryBatchController;
@@ -12,10 +11,11 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\PurchasePlanController;
 use App\Http\Controllers\PurchaseRecommendationController;
 use App\Http\Controllers\PurchaseScheduleController;
-use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SpecialDayController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserRoleController;
 use App\Http\Controllers\WasteRecordController;
+use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 

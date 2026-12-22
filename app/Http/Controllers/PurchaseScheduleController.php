@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Enums\Role;
 
 class PurchaseScheduleController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('purchase_schedules')->orderBy('hari_pembelian')->get());
     }
 
