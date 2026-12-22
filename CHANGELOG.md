@@ -1,0 +1,21 @@
+# Changelog
+
+All notable project changes are recorded here. Versions follow Semantic Versioning (`MAJOR.MINOR.PATCH`).
+
+## [0.1.0] - 2026-12-22
+
+### Added
+
+- Added Laravel controllers and API routes for menus, orders, inventory, forecasts, purchasing, suppliers, waste records, notifications, and user roles.
+- Added React and TypeScript pages for the FRS operational workflows and dashboard.
+- Added database migrations for the proposal ERD and class diagram workflows, preserving existing domain tables.
+- Added role-aware navigation and local demo account seeding for manager, cashier, kitchen, and purchasing roles.
+- Added setup and run instructions for PHP, Composer, PostgreSQL, Laravel, and Vite.
+- Added project contribution instructions requiring Semantic Versioning changelog entries and verified GitHub pushes.
+
+### Changed
+
+- Updated the user model and application routes to support roles and verified-email access.
+- Clarified that local email verification uses Laravel's log mailer unless a real mail transport is configured.
+- Updated Laravel and PHP version requirements and Windows terminal setup guidance.
+- Removed the obsolete duplicate SQL schema file in favor of the PostgreSQL schema and Laravel migrations.
