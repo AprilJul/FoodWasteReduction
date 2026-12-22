@@ -29,6 +29,19 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 
 ## [0.1.2] - 2026-12-22
 
+### Changed
+
+- Synchronized `.env.example` with the project's PostgreSQL connection settings and documented the local demo account password variable without copying local database credentials.
+
+## [0.1.3] - 2026-12-22
+
+### Added
+
+- Added a schema-only PostgreSQL SQL file containing the current application's database structure for partner setup.
+- Documented how to import the schema and run Laravel migrations and demo seeding afterward.
+
+## [0.1.2] - 2026-12-22
+
 ### Fixed
 
 - Fixed Laravel Pint code style violations across 8 FRS controllers and `routes/web.php` to pass CI formatting checks.

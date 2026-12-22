@@ -52,6 +52,8 @@ Untuk pemeriksaan lokal, jalankan `php artisan db:seed`. Seeder hanya berjalan p
 
 Skema ERD proposal memiliki 13 entitas: `menus`, `ingredients`, `recipe_details`, `orders`, `order_details`, `menu_predictions`, `inventory_batches`, `suppliers`, `purchases`, `purchase_details`, `purchase_schedules`, `purchase_recommendations`, dan `waste_records`. Untuk class diagram juga tersedia tabel pendukung `purchase_plans`, `special_days`, `user_notifications`, serta kolom role dan pencatatan aktor. Foreign key dan indeks dasar dibuat melalui migration Laravel agar skema dapat dipakai pada PostgreSQL, SQLite, maupun MySQL.
 
+Skema PostgreSQL lengkap untuk partner tersedia di `database/postgresql/schema.sql`. Buat database `FoodwasteReductionSystem` terlebih dahulu, lalu jalankan file SQL tersebut pada database yang masih kosong (misalnya dari HeidiSQL/pgAdmin). File ini berisi struktur dan catatan migration Laravel, tanpa data operasional atau kredensial. Setelah impor, jalankan `php artisan migrate` untuk memastikan tidak ada migration tertunda, kemudian `php artisan db:seed` untuk akun demo lokal.
+
 ID domain disimpan sebagai string sesuai format proposal: ID bertanggal memakai panjang 16 karakter, sedangkan bahan, pemasok, dan detail resep memakai panjang 6 karakter. Seeder atau form operasional yang membuat entitas harus mengikuti prefix serta aturan ID pada dokumen proposal.
 
 Dashboard merangkum menu aktif, jumlah bahan, jumlah rekomendasi pembelian positif pada evaluasi terbaru, food waste bulan ini, batch yang segera kedaluwarsa, dan rekomendasi terbaru.
