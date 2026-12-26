@@ -92,3 +92,11 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Switched `resources/js/layouts/auth-layout.tsx` to the redesigned split-screen `AuthSplitLayout` with curved forest-green brand panel and localized `login.tsx` and `register.tsx` forms.
 - Enriched `app/Http/Controllers/DashboardController.php` with monthly/daily sales, food waste deltas, waste rate, ingredient efficiency, 14-day actual vs predicted series, top waste-risk menus, usable batches, and user notifications, and built dedicated role-specific dashboard views in `resources/js/pages/dashboard.tsx`.
 - Redesigned all operational pages (`orders.tsx` as visual Kasir POS with cart/tax/checkout + transaction history/kitchen queue, `purchasing.tsx` as Purchase Plan table with checkboxes/estimates/`Ajukan ke Manager` + approvals/purchases/suppliers tabs, `inventory.tsx` with FEFO expiry countdowns & food waste recording, `menus.tsx` as visual menu catalog + recipe editor, and `forecasts.tsx` with styled prediction output & MAPE evaluation).
+
+## [0.3.1] - 2026-12-26
+
+### Fixed
+
+- Fixed PostgreSQL `SQLSTATE[23505]` duplicate key error on `menu_predictions_menu_id_tanggal_prediksi_unique` when re-running a prediction for the same `menu_id` and `tanggal_prediksi` by performing an atomic update-or-create inside `DB::transaction` with `lockForUpdate()` in `MenuPredictionController::run()`, preserving the unique constraint and existing `prediction_id`.
+- Added double-submit guard and update confirmation message in `resources/js/pages/frs/forecasts.tsx`.
+- Added `tests/Feature/MenuPredictionDuplicateTest.php` covering new, repeated, different-date, and different-menu prediction scenarios.
