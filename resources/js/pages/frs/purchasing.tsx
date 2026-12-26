@@ -17,6 +17,7 @@ import {
     useState,
     type FormEvent,
 } from 'react';
+import { EmptyState } from '@/components/frs/empty-state';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
@@ -850,15 +851,11 @@ export default function PurchasingPage() {
 
                                         {recommendations.length === 0 && (
                                             <tr>
-                                                <td
-                                                    colSpan={6}
-                                                    className="px-5 py-12 text-center text-sm text-[#6b7c71]"
-                                                >
-                                                    Belum ada rekomendasi
-                                                    pembelian lepas. Klik{' '}
-                                                    <strong>+ Buat Plan</strong>{' '}
-                                                    untuk menambahkan hasil
-                                                    evaluasi baru.
+                                                <td colSpan={6}>
+                                                    <EmptyState
+                                                        title="Belum ada rekomendasi pembelian"
+                                                        description="Tambahkan rekomendasi bahan baku berdasarkan hasil prediksi menu dengan menekan tombol + Buat Plan di atas."
+                                                    />
                                                 </td>
                                             </tr>
                                         )}
@@ -986,9 +983,20 @@ export default function PurchasingPage() {
                                 </div>
                             ))}
                             {plans.length === 0 && (
-                                <p className="p-10 text-center text-sm text-[#6b7c71]">
-                                    Belum ada purchase plan yang diajukan.
-                                </p>
+                                <EmptyState
+                                    title="Belum ada purchase plan yang diajukan"
+                                    description="Pilih rekomendasi bahan baku pada tab Rekomendasi Pembelian, lalu ajukan sebagai purchase plan untuk ditinjau Manager."
+                                    action={
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => setActiveTab('plan')}
+                                            className="h-9 rounded-xl text-xs font-semibold"
+                                        >
+                                            Buka Rekomendasi Pembelian
+                                        </Button>
+                                    }
+                                />
                             )}
                         </div>
                     </section>
@@ -1031,9 +1039,14 @@ export default function PurchasingPage() {
                                     </div>
                                 ))}
                                 {purchases.length === 0 && (
-                                    <p className="p-10 text-center text-sm text-[#6b7c71]">
-                                        Belum ada transaksi pembelian tercatat.
-                                    </p>
+                                    <EmptyState
+                                        title="Belum ada transaksi pembelian tercatat"
+                                        description={
+                                            canPurchase
+                                                ? 'Catat pembelian aktual ke supplier menggunakan formulir di samping setelah purchase plan disetujui Manager.'
+                                                : 'Riwayat transaksi pembelian akan muncul di sini setelah Purchasing Staff mencatat pembelian aktual.'
+                                        }
+                                    />
                                 )}
                             </div>
                         </div>
@@ -1257,9 +1270,11 @@ export default function PurchasingPage() {
                                     </div>
                                 ))}
                                 {suppliers.length === 0 && (
-                                    <p className="py-6 text-center text-sm text-[#6b7c71]">
-                                        Belum ada supplier terdaftar.
-                                    </p>
+                                    <EmptyState
+                                        compact
+                                        title="Belum ada supplier terdaftar"
+                                        description="Tambahkan data supplier beserta lama pengiriman dan kontaknya melalui formulir di atas agar dapat dipilih saat mencatat pembelian."
+                                    />
                                 )}
                             </div>
                         </div>
@@ -1337,9 +1352,11 @@ export default function PurchasingPage() {
                                     </div>
                                 ))}
                                 {schedules.length === 0 && (
-                                    <p className="py-6 text-center text-sm text-[#6b7c71]">
-                                        Belum ada jadwal pembelian.
-                                    </p>
+                                    <EmptyState
+                                        compact
+                                        title="Belum ada jadwal tinjau pembelian"
+                                        description="Atur hari tinjau pembelian melalui formulir di atas agar siklus pengadaan bahan baku berjalan teratur."
+                                    />
                                 )}
                             </div>
                         </div>
