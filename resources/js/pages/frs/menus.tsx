@@ -236,7 +236,7 @@ export default function MenusPage() {
                         </div>
 
                         <div className="grid gap-3.5 sm:grid-cols-3">
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Nama Menu
                                 <Input
                                     required
@@ -247,7 +247,7 @@ export default function MenusPage() {
                                     className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Harga Jual (Rp)
                                 <Input
                                     required

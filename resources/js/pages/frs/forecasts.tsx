@@ -150,7 +150,7 @@ export default function ForecastsPage() {
                         </div>
 
                         <div className="grid gap-4 sm:grid-cols-3">
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-3">
+                            <label className="frs-field-label sm:col-span-3">
                                 Menu Restoran
                                 <select
                                     required
@@ -169,7 +169,7 @@ export default function ForecastsPage() {
                                     ))}
                                 </select>
                             </label>
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Tanggal Target
                                 <Input
                                     required
@@ -182,7 +182,7 @@ export default function ForecastsPage() {
                                     className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Parameter Alpha (0–1)
                                 <Input
                                     required
@@ -353,7 +353,7 @@ export default function ForecastsPage() {
                                 </div>
                             </div>
 
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Porsi Terjual Aktual
                                 <Input
                                     required
