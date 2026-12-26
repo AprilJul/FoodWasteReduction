@@ -522,7 +522,7 @@ export default function InventoryPage() {
                                     </div>
                                 </div>
 
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Bahan Baku
                                     <select
                                         required
@@ -544,7 +544,7 @@ export default function InventoryPage() {
                                         ))}
                                     </select>
                                 </label>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Jumlah Stok
                                     <Input
                                         required
@@ -559,7 +559,7 @@ export default function InventoryPage() {
                                         className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Tanggal Kedaluwarsa
                                     <Input
                                         required
@@ -662,7 +662,7 @@ export default function InventoryPage() {
                                 </p>
                             </div>
 
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Menu / Bahan (Batch)
                                 <select
                                     required
@@ -688,7 +688,7 @@ export default function InventoryPage() {
                             </label>
 
                             <div className="grid grid-cols-2 gap-3">
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Jumlah (kg / satuan)
                                     <Input
                                         required
@@ -703,7 +703,7 @@ export default function InventoryPage() {
                                         className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Alasan
                                     <select
                                         required
@@ -724,7 +724,7 @@ export default function InventoryPage() {
                             </div>
 
                             {wasteReason === 'Lainnya' && (
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Detail Alasan
                                     <Input
                                         required
@@ -818,7 +818,7 @@ export default function InventoryPage() {
                                     ID ING dibuat otomatis oleh sistem
                                 </p>
                             </div>
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Nama Bahan
                                 <Input
                                     required
@@ -830,7 +830,7 @@ export default function InventoryPage() {
                                 />
                             </label>
                             <div className="grid grid-cols-2 gap-3">
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Satuan
                                     <Input
                                         required
@@ -841,7 +841,7 @@ export default function InventoryPage() {
                                         className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Umur Simpan (hari)
                                     <Input
                                         required
@@ -855,7 +855,7 @@ export default function InventoryPage() {
                                     />
                                 </label>
                             </div>
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Faktor Susut (0.00 – 1.00)
                                 <Input
                                     required

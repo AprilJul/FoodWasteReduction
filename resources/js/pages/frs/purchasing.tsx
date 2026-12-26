@@ -444,7 +444,7 @@ export default function PurchasingPage() {
                                             | 'bulanan',
                                     )
                                 }
-                                className="h-10 rounded-xl border border-[#dce4da] bg-white px-3.5 text-xs font-semibold text-[#2a3b30] shadow-2xs outline-none focus:border-[#1f5a37]"
+                                className="frs-select-compact"
                             >
                                 <option value="mingguan">
                                     Periode: Mingguan
@@ -546,7 +546,7 @@ export default function PurchasingPage() {
                                     </button>
                                 </div>
                                 <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Bahan Baku
                                         <select
                                             required
@@ -572,7 +572,7 @@ export default function PurchasingPage() {
                                             ))}
                                         </select>
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Jadwal Siklus
                                         <select
                                             required
@@ -601,7 +601,7 @@ export default function PurchasingPage() {
                                                 ))}
                                         </select>
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Kebutuhan Prediksi
                                         <Input
                                             required
@@ -615,7 +615,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Safety Stock
                                         <Input
                                             required
@@ -629,7 +629,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Stok Saat Ini (Layak Pakai)
                                         <Input
                                             required
@@ -643,7 +643,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Kebutuhan Beli Disarankan
                                         <Input
                                             required
@@ -1065,7 +1065,7 @@ export default function PurchasingPage() {
                                         yang telah disetujui
                                     </p>
                                 </div>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Supplier
                                     <select
                                         required
@@ -1086,7 +1086,7 @@ export default function PurchasingPage() {
                                         ))}
                                     </select>
                                 </label>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Bahan Baku
                                     <select
                                         required
@@ -1109,7 +1109,7 @@ export default function PurchasingPage() {
                                     </select>
                                 </label>
                                 <div className="grid grid-cols-2 gap-3">
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Jumlah
                                         <Input
                                             required
@@ -1123,7 +1123,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Harga Satuan (Rp)
                                         <Input
                                             min="0"
@@ -1137,7 +1137,7 @@ export default function PurchasingPage() {
                                         />
                                     </label>
                                 </div>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Purchase Plan (Opsional)
                                     <select
                                         className="frs-select"
@@ -1201,7 +1201,7 @@ export default function PurchasingPage() {
                                     onSubmit={createSupplier}
                                     className="grid gap-3 border-b border-[#edf1ec] pb-5 sm:grid-cols-2"
                                 >
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Nama Supplier
                                         <Input
                                             required
@@ -1213,7 +1213,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Lead Time (hari)
                                         <Input
                                             required
@@ -1226,7 +1226,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-2">
+                                    <label className="frs-field-label sm:col-span-2">
                                         Kontak
                                         <Input
                                             value={contact}
