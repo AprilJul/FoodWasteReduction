@@ -116,3 +116,25 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Fixed PostgreSQL `SQLSTATE[23505]` duplicate key error on `menu_predictions_menu_id_tanggal_prediksi_unique` when re-running a prediction for the same `menu_id` and `tanggal_prediksi` by performing an atomic update-or-create inside `DB::transaction` with `lockForUpdate()` in `MenuPredictionController::run()`, preserving the unique constraint and existing `prediction_id`.
 - Added double-submit guard and update confirmation message in `resources/js/pages/frs/forecasts.tsx`.
 - Added `tests/Feature/MenuPredictionDuplicateTest.php` covering new, repeated, different-date, and different-menu prediction scenarios.
+
+## [0.5.0] - 2026-12-26
+
+### Added
+
+- Added reusable `EmptyState` component (`resources/js/components/frs/empty-state.tsx`) providing contextual explanations, next-step guidance, and relevant CTAs across operational pages.
+- Added global scrollbar stability (`scrollbar-gutter: stable`, thin forest-green scrollbar with cross-browser fallbacks), overscroll rubber-band support, motion primitives (`frs-pulse-confirm`, `frs-stage-focus`, `frs-icon-swap`), and `prefers-reduced-motion` support in `resources/css/app.css`.
+
+### Changed
+
+- Updated `Notice` (`resources/js/components/frs/notice.tsx`) with pulse-to-confirm feedback on success and staged entrance on errors.
+- Updated `PasswordInput` (`resources/js/components/password-input.tsx`) with blur-based icon crossfade transitions and `Button` (`resources/js/components/ui/button.tsx`) with `ease-in-out` micro-interaction feedback.
+- Removed rounded pill text backgrounds and deduplicated header/hero CTAs (`Login` and `Dashboard`) in `resources/js/pages/welcome.tsx`.
+- Replaced non-informative empty states and deduplicated empty-state create CTAs across `menus.tsx`, `inventory.tsx`, `orders.tsx`, `forecasts.tsx`, and `purchasing.tsx`.
+
+## [0.5.1] - 2026-12-26
+
+### Fixed
+
+- Fixed input focus ring colliding with field labels by adding `.frs-field-label` (`flex flex-col gap-2`) in `resources/css/app.css` and replacing broken `space-y-1.5` on `<label>` elements wrapping raw text nodes and inputs across `dashboard.tsx`, `forecasts.tsx`, `inventory.tsx`, `menus.tsx`, and `purchasing.tsx`.
+- Fixed optical centering of native dropdown/select chevron buttons by styling `.frs-select` and adding `.frs-select-compact` with `appearance-none`, custom chevron SVG positioned at `right 0.875rem center`, and balanced `pl-3.5 pr-10` padding across toolbar period selectors, role selectors, and form selects.
+- Improved optical centering and hit-target alignment in shared UI components (`input.tsx`, `select.tsx`, `button.tsx`, `password-input.tsx`, `page-heading.tsx`, `dialog.tsx`, and `dropdown-menu.tsx`).

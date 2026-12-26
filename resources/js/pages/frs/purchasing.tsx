@@ -17,6 +17,7 @@ import {
     useState,
     type FormEvent,
 } from 'react';
+import { EmptyState } from '@/components/frs/empty-state';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
@@ -443,7 +444,7 @@ export default function PurchasingPage() {
                                             | 'bulanan',
                                     )
                                 }
-                                className="h-10 rounded-xl border border-[#dce4da] bg-white px-3.5 text-xs font-semibold text-[#2a3b30] shadow-2xs outline-none focus:border-[#1f5a37]"
+                                className="frs-select-compact"
                             >
                                 <option value="mingguan">
                                     Periode: Mingguan
@@ -545,7 +546,7 @@ export default function PurchasingPage() {
                                     </button>
                                 </div>
                                 <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Bahan Baku
                                         <select
                                             required
@@ -571,7 +572,7 @@ export default function PurchasingPage() {
                                             ))}
                                         </select>
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Jadwal Siklus
                                         <select
                                             required
@@ -600,7 +601,7 @@ export default function PurchasingPage() {
                                                 ))}
                                         </select>
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Kebutuhan Prediksi
                                         <Input
                                             required
@@ -614,7 +615,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Safety Stock
                                         <Input
                                             required
@@ -628,7 +629,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Stok Saat Ini (Layak Pakai)
                                         <Input
                                             required
@@ -642,7 +643,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] lg:col-span-2">
+                                    <label className="frs-field-label lg:col-span-2">
                                         Kebutuhan Beli Disarankan
                                         <Input
                                             required
@@ -850,15 +851,11 @@ export default function PurchasingPage() {
 
                                         {recommendations.length === 0 && (
                                             <tr>
-                                                <td
-                                                    colSpan={6}
-                                                    className="px-5 py-12 text-center text-sm text-[#6b7c71]"
-                                                >
-                                                    Belum ada rekomendasi
-                                                    pembelian lepas. Klik{' '}
-                                                    <strong>+ Buat Plan</strong>{' '}
-                                                    untuk menambahkan hasil
-                                                    evaluasi baru.
+                                                <td colSpan={6}>
+                                                    <EmptyState
+                                                        title="Belum ada rekomendasi pembelian"
+                                                        description="Tambahkan rekomendasi bahan baku berdasarkan hasil prediksi menu dengan menekan tombol + Buat Plan di atas."
+                                                    />
                                                 </td>
                                             </tr>
                                         )}
@@ -986,9 +983,20 @@ export default function PurchasingPage() {
                                 </div>
                             ))}
                             {plans.length === 0 && (
-                                <p className="p-10 text-center text-sm text-[#6b7c71]">
-                                    Belum ada purchase plan yang diajukan.
-                                </p>
+                                <EmptyState
+                                    title="Belum ada purchase plan yang diajukan"
+                                    description="Pilih rekomendasi bahan baku pada tab Rekomendasi Pembelian, lalu ajukan sebagai purchase plan untuk ditinjau Manager."
+                                    action={
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => setActiveTab('plan')}
+                                            className="h-9 rounded-xl text-xs font-semibold"
+                                        >
+                                            Buka Rekomendasi Pembelian
+                                        </Button>
+                                    }
+                                />
                             )}
                         </div>
                     </section>
@@ -1031,9 +1039,14 @@ export default function PurchasingPage() {
                                     </div>
                                 ))}
                                 {purchases.length === 0 && (
-                                    <p className="p-10 text-center text-sm text-[#6b7c71]">
-                                        Belum ada transaksi pembelian tercatat.
-                                    </p>
+                                    <EmptyState
+                                        title="Belum ada transaksi pembelian tercatat"
+                                        description={
+                                            canPurchase
+                                                ? 'Catat pembelian aktual ke supplier menggunakan formulir di samping setelah purchase plan disetujui Manager.'
+                                                : 'Riwayat transaksi pembelian akan muncul di sini setelah Purchasing Staff mencatat pembelian aktual.'
+                                        }
+                                    />
                                 )}
                             </div>
                         </div>
@@ -1052,7 +1065,7 @@ export default function PurchasingPage() {
                                         yang telah disetujui
                                     </p>
                                 </div>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Supplier
                                     <select
                                         required
@@ -1073,7 +1086,7 @@ export default function PurchasingPage() {
                                         ))}
                                     </select>
                                 </label>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Bahan Baku
                                     <select
                                         required
@@ -1096,7 +1109,7 @@ export default function PurchasingPage() {
                                     </select>
                                 </label>
                                 <div className="grid grid-cols-2 gap-3">
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Jumlah
                                         <Input
                                             required
@@ -1110,7 +1123,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Harga Satuan (Rp)
                                         <Input
                                             min="0"
@@ -1124,7 +1137,7 @@ export default function PurchasingPage() {
                                         />
                                     </label>
                                 </div>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Purchase Plan (Opsional)
                                     <select
                                         className="frs-select"
@@ -1188,7 +1201,7 @@ export default function PurchasingPage() {
                                     onSubmit={createSupplier}
                                     className="grid gap-3 border-b border-[#edf1ec] pb-5 sm:grid-cols-2"
                                 >
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Nama Supplier
                                         <Input
                                             required
@@ -1200,7 +1213,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                    <label className="frs-field-label">
                                         Lead Time (hari)
                                         <Input
                                             required
@@ -1213,7 +1226,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl border-[#dce4da]"
                                         />
                                     </label>
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-2">
+                                    <label className="frs-field-label sm:col-span-2">
                                         Kontak
                                         <Input
                                             value={contact}
@@ -1257,9 +1270,11 @@ export default function PurchasingPage() {
                                     </div>
                                 ))}
                                 {suppliers.length === 0 && (
-                                    <p className="py-6 text-center text-sm text-[#6b7c71]">
-                                        Belum ada supplier terdaftar.
-                                    </p>
+                                    <EmptyState
+                                        compact
+                                        title="Belum ada supplier terdaftar"
+                                        description="Tambahkan data supplier beserta lama pengiriman dan kontaknya melalui formulir di atas agar dapat dipilih saat mencatat pembelian."
+                                    />
                                 )}
                             </div>
                         </div>
@@ -1337,9 +1352,11 @@ export default function PurchasingPage() {
                                     </div>
                                 ))}
                                 {schedules.length === 0 && (
-                                    <p className="py-6 text-center text-sm text-[#6b7c71]">
-                                        Belum ada jadwal pembelian.
-                                    </p>
+                                    <EmptyState
+                                        compact
+                                        title="Belum ada jadwal tinjau pembelian"
+                                        description="Atur hari tinjau pembelian melalui formulir di atas agar siklus pengadaan bahan baku berjalan teratur."
+                                    />
                                 )}
                             </div>
                         </div>

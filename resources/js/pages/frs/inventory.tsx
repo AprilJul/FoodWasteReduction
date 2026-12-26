@@ -15,6 +15,7 @@ import {
     useState,
     type FormEvent,
 } from 'react';
+import { EmptyState } from '@/components/frs/empty-state';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
@@ -484,11 +485,16 @@ export default function InventoryPage() {
                                         })}
                                         {batches.length === 0 && (
                                             <tr>
-                                                <td
-                                                    colSpan={5}
-                                                    className="p-10 text-center text-sm text-[#6b7c71]"
-                                                >
-                                                    Belum ada batch persediaan.
+                                                <td colSpan={5}>
+                                                    <EmptyState
+                                                        icon={Boxes}
+                                                        title="Belum ada batch persediaan tercatat"
+                                                        description={
+                                                            canRecordBatch
+                                                                ? 'Gunakan formulir Catat Batch Masuk di samping untuk menambahkan stok bahan baku beserta tanggal kedaluwarsanya.'
+                                                                : 'Stok bahan baku per batch akan tampil di sini setelah staf terkait mencatat penerimaan barang.'
+                                                        }
+                                                    />
                                                 </td>
                                             </tr>
                                         )}
@@ -516,7 +522,7 @@ export default function InventoryPage() {
                                     </div>
                                 </div>
 
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Bahan Baku
                                     <select
                                         required
@@ -538,7 +544,7 @@ export default function InventoryPage() {
                                         ))}
                                     </select>
                                 </label>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Jumlah Stok
                                     <Input
                                         required
@@ -553,7 +559,7 @@ export default function InventoryPage() {
                                         className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Tanggal Kedaluwarsa
                                     <Input
                                         required
@@ -633,9 +639,11 @@ export default function InventoryPage() {
                                     );
                                 })}
                                 {wasteRecords.length === 0 && (
-                                    <p className="p-10 text-center text-sm text-[#6b7c71]">
-                                        Belum ada pencatatan food waste.
-                                    </p>
+                                    <EmptyState
+                                        icon={Trash2}
+                                        title="Belum ada pencatatan food waste"
+                                        description="Catat bahan baku yang rusak, basi, atau kedaluwarsa melalui formulir Pencatatan Food Waste di samping agar stok batch dan laporan tetap akurat."
+                                    />
                                 )}
                             </div>
                         </div>
@@ -654,7 +662,7 @@ export default function InventoryPage() {
                                 </p>
                             </div>
 
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Menu / Bahan (Batch)
                                 <select
                                     required
@@ -680,7 +688,7 @@ export default function InventoryPage() {
                             </label>
 
                             <div className="grid grid-cols-2 gap-3">
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Jumlah (kg / satuan)
                                     <Input
                                         required
@@ -695,7 +703,7 @@ export default function InventoryPage() {
                                         className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Alasan
                                     <select
                                         required
@@ -716,7 +724,7 @@ export default function InventoryPage() {
                             </div>
 
                             {wasteReason === 'Lainnya' && (
-                                <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Detail Alasan
                                     <Input
                                         required
@@ -810,7 +818,7 @@ export default function InventoryPage() {
                                     ID ING dibuat otomatis oleh sistem
                                 </p>
                             </div>
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Nama Bahan
                                 <Input
                                     required
@@ -822,7 +830,7 @@ export default function InventoryPage() {
                                 />
                             </label>
                             <div className="grid grid-cols-2 gap-3">
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Satuan
                                     <Input
                                         required
@@ -833,7 +841,7 @@ export default function InventoryPage() {
                                         className="h-10 rounded-xl border-[#dce4da]"
                                     />
                                 </label>
-                                <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                                <label className="frs-field-label">
                                     Umur Simpan (hari)
                                     <Input
                                         required
@@ -847,7 +855,7 @@ export default function InventoryPage() {
                                     />
                                 </label>
                             </div>
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Faktor Susut (0.00 – 1.00)
                                 <Input
                                     required

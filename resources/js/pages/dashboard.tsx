@@ -485,7 +485,7 @@ export default function Dashboard({
                                 </p>
 
                                 <div className="mt-5 grid gap-3.5 sm:grid-cols-12">
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-5">
+                                    <label className="frs-field-label sm:col-span-5">
                                         Menu / Bahan
                                         <select
                                             required
@@ -513,7 +513,7 @@ export default function Dashboard({
                                         </select>
                                     </label>
 
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-3">
+                                    <label className="frs-field-label sm:col-span-3">
                                         Jumlah ({selectedBatch?.satuan ?? 'kg'})
                                         <Input
                                             required
@@ -529,7 +529,7 @@ export default function Dashboard({
                                         />
                                     </label>
 
-                                    <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-4">
+                                    <label className="frs-field-label sm:col-span-4">
                                         Alasan
                                         <select
                                             required
@@ -554,7 +554,7 @@ export default function Dashboard({
                                     </label>
 
                                     {wasteReason === 'Lainnya' && (
-                                        <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-12">
+                                        <label className="frs-field-label sm:col-span-12">
                                             Detail Alasan
                                             <Input
                                                 required
@@ -981,7 +981,7 @@ export default function Dashboard({
                                             | 'mingguan',
                                     )
                                 }
-                                className="h-10 rounded-xl border border-[#dce4da] bg-white px-3.5 text-xs font-semibold text-[#2a3b30] shadow-2xs outline-none focus:border-[#1f5a37]"
+                                className="frs-select-compact"
                             >
                                 <option value="bulanan">
                                     Periode: Bulanan
@@ -1111,7 +1111,7 @@ export default function Dashboard({
                                                     e.target.value,
                                                 )
                                             }
-                                            className="h-9 rounded-xl border border-[#dce4da] bg-white px-3 text-xs font-semibold text-[#17241b]"
+                                            className="frs-select-compact h-9 min-h-9"
                                         >
                                             <option value="MANAGER">
                                                 Manager
