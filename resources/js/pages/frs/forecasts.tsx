@@ -35,6 +35,7 @@ type Requirement = {
 type PredictionResponse = {
     prediction: Prediction;
     ingredient_requirements: Requirement[];
+    updated?: boolean;
 };
 
 export default function ForecastsPage() {
@@ -70,6 +71,7 @@ export default function ForecastsPage() {
 
     async function runForecast(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (busy) return;
         setBusy(true);
         setError('');
         setMessage('');
@@ -88,7 +90,9 @@ export default function ForecastsPage() {
             );
             setResult(response);
             setMessage(
-                'Prediksi berhasil dihitung dari histori penjualan 56 hari terakhir.',
+                response.updated
+                    ? 'Prediksi untuk menu dan tanggal ini berhasil diperbarui.'
+                    : 'Prediksi berhasil dihitung dari histori penjualan 56 hari terakhir.',
             );
         } catch (reason) {
             setError(errorMessage(reason));
