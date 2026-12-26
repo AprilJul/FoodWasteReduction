@@ -51,15 +51,53 @@ class MenuPredictionController extends Controller
         $weekdayIndex = $overallDailyAverage > 0 ? $weekdayAverage / $overallDailyAverage : 1.0;
         $prediction = max(0, (float) $level * $weekdayIndex);
 
-        DB::table('menu_predictions')->insert([
-            'prediction_id' => $data['prediction_id'], 'menu_id' => $menuId,
-            'tanggal_prediksi' => $target->toDateString(), 'level_permintaan' => $level,
-            'indeks_hari' => $weekdayIndex, 'prediksi_porsi' => $prediction,
-            'triggered_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        $saved = DB::transaction(function () use ($data, $menuId, $target, $level, $weekdayIndex, $prediction, $request): array {
+            $existing = DB::table('menu_predictions')
+                ->where('menu_id', $menuId)
+                ->whereDate('tanggal_prediksi', $target->toDateString())
+                ->lockForUpdate()
+                ->first();
 
-        return response()->json(['prediction' => DB::table('menu_predictions')->where('prediction_id', $data['prediction_id'])->first(),
-            'ingredient_requirements' => $this->ingredientRequirements($menuId, $prediction)], 201);
+            if ($existing !== null) {
+                DB::table('menu_predictions')
+                    ->where('prediction_id', $existing->prediction_id)
+                    ->update([
+                        'level_permintaan' => $level,
+                        'indeks_hari' => $weekdayIndex,
+                        'prediksi_porsi' => $prediction,
+                        'triggered_by' => $request->user()->id,
+                        'updated_at' => now(),
+                    ]);
+
+                return [
+                    'record' => DB::table('menu_predictions')->where('prediction_id', $existing->prediction_id)->first(),
+                    'updated' => true,
+                ];
+            }
+
+            DB::table('menu_predictions')->insert([
+                'prediction_id' => $data['prediction_id'],
+                'menu_id' => $menuId,
+                'tanggal_prediksi' => $target->toDateString(),
+                'level_permintaan' => $level,
+                'indeks_hari' => $weekdayIndex,
+                'prediksi_porsi' => $prediction,
+                'triggered_by' => $request->user()->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return [
+                'record' => DB::table('menu_predictions')->where('prediction_id', $data['prediction_id'])->first(),
+                'updated' => false,
+            ];
+        });
+
+        return response()->json([
+            'prediction' => $saved['record'],
+            'ingredient_requirements' => $this->ingredientRequirements($menuId, $prediction),
+            'updated' => $saved['updated'],
+        ], $saved['updated'] ? 200 : 201);
     }
 
     /** @return array<int, array{ingredient_id: string, nama_bahan: string, jumlah: float, satuan: string}> */
