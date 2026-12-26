@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\MenuPredictorInterface;
 use App\Enums\Role;
+use App\Models\Menu;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,6 +13,10 @@ use Illuminate\Validation\ValidationException;
 
 class MenuPredictionController extends Controller
 {
+    public function __construct(
+        private readonly MenuPredictorInterface $predictor,
+    ) {}
+
     public function run(Request $request, string $menuId): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::PURCHASING_STAFF), 403);
@@ -18,48 +24,24 @@ class MenuPredictionController extends Controller
             'prediction_id' => ['required', 'string', 'size:16', 'regex:/^MPR\d{13}$/', 'unique:menu_predictions,prediction_id'],
             'tanggal' => ['required', 'date', 'after_or_equal:today'], 'alpha' => ['required', 'numeric', 'gt:0', 'lte:1'],
         ]);
-        $menu = DB::table('menus')->where('menu_id', $menuId)->where('status_aktif', true)->first();
+        $menu = Menu::query()->where('menu_id', $menuId)->where('status_aktif', true)->first();
         abort_unless($menu !== null, 404, 'Menu tidak ditemukan atau tidak aktif.');
 
         $target = CarbonImmutable::parse($data['tanggal']);
-        $start = $target->subDays(55)->startOfDay();
-        $sales = DB::table('order_details')->join('orders', 'orders.order_id', '=', 'order_details.order_id')
-            ->where('order_details.menu_id', $menuId)->where('orders.status_pesanan', 'SELESAI')
-            ->whereBetween('orders.tanggal_waktu', [$start, $target->endOfDay()])
-            ->selectRaw('DATE(orders.tanggal_waktu) as tanggal, SUM(order_details.jumlah_porsi) as porsi')
-            ->groupByRaw('DATE(orders.tanggal_waktu)')->pluck('porsi', 'tanggal');
-
-        if ($sales->isEmpty()) {
-            throw ValidationException::withMessages(['history' => 'Belum ada penjualan selesai untuk menu ini.']);
-        }
-
-        $alpha = (float) $data['alpha'];
-        $level = null;
-        $weekdayTotals = array_fill(0, 7, 0.0);
-        $weekdayCounts = array_fill(0, 7, 0);
-        $total = 0.0;
-        for ($date = $start; $date->lt($target); $date = $date->addDay()) {
-            $actual = (float) ($sales[$date->toDateString()] ?? 0);
-            $level = $level === null ? $actual : $alpha * $actual + (1 - $alpha) * $level;
-            $weekdayTotals[$date->dayOfWeek] += $actual;
-            $weekdayCounts[$date->dayOfWeek]++;
-            $total += $actual;
-        }
-        $overallDailyAverage = $total / 56;
-        $targetWeekday = $target->dayOfWeek;
-        $weekdayAverage = $weekdayCounts[$targetWeekday] ? $weekdayTotals[$targetWeekday] / $weekdayCounts[$targetWeekday] : $overallDailyAverage;
-        $weekdayIndex = $overallDailyAverage > 0 ? $weekdayAverage / $overallDailyAverage : 1.0;
-        $prediction = max(0, (float) $level * $weekdayIndex);
+        $result = $this->predictor->predict($menu, $target, (float) $data['alpha']);
 
         DB::table('menu_predictions')->insert([
             'prediction_id' => $data['prediction_id'], 'menu_id' => $menuId,
-            'tanggal_prediksi' => $target->toDateString(), 'level_permintaan' => $level,
-            'indeks_hari' => $weekdayIndex, 'prediksi_porsi' => $prediction,
+            'tanggal_prediksi' => $target->toDateString(), 'level_permintaan' => $result->levelPermintaan,
+            'indeks_hari' => $result->indeksHari, 'prediksi_porsi' => $result->prediksiPorsi,
             'triggered_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        return response()->json(['prediction' => DB::table('menu_predictions')->where('prediction_id', $data['prediction_id'])->first(),
-            'ingredient_requirements' => $this->ingredientRequirements($menuId, $prediction)], 201);
+        return response()->json([
+            'prediction' => DB::table('menu_predictions')->where('prediction_id', $data['prediction_id'])->first(),
+            'ingredient_requirements' => $this->ingredientRequirements($menuId, $result->prediksiPorsi),
+            'meta' => $result->toMetaArray(),
+        ], 201);
     }
 
     /** @return array<int, array{ingredient_id: string, nama_bahan: string, jumlah: float, satuan: string}> */
