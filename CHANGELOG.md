@@ -93,7 +93,23 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Enriched `app/Http/Controllers/DashboardController.php` with monthly/daily sales, food waste deltas, waste rate, ingredient efficiency, 14-day actual vs predicted series, top waste-risk menus, usable batches, and user notifications, and built dedicated role-specific dashboard views in `resources/js/pages/dashboard.tsx`.
 - Redesigned all operational pages (`orders.tsx` as visual Kasir POS with cart/tax/checkout + transaction history/kitchen queue, `purchasing.tsx` as Purchase Plan table with checkboxes/estimates/`Ajukan ke Manager` + approvals/purchases/suppliers tabs, `inventory.tsx` with FEFO expiry countdowns & food waste recording, `menus.tsx` as visual menu catalog + recipe editor, and `forecasts.tsx` with styled prediction output & MAPE evaluation).
 
-## [0.3.1] - 2026-12-26
+## [0.4.0] - 2026-12-26
+
+### Added
+
+- Added `App\Contracts\MenuPredictorInterface` and `App\DTO\PredictionResult` for structured, polymorphic menu demand forecasting.
+- Added `App\Services\Forecasting\ExponentialSmoothingPredictor` as the deterministic 56-day baseline prediction system (with `SpecialDay` exclusion and weekday seasonality index).
+- Added `App\Services\Forecasting\GeminiMenuPredictor` integrating the Google Gemini Developer API (`gemini-2.5-flash`) via server-side Laravel `Http` client with structured JSON output, bounds validation, baseline comparison metadata, and automatic fallback to the baseline on missing key, timeout, HTTP 429 rate limits, or invalid responses.
+- Added `gemini` configuration in `config/services.php` and placeholder environment variables in `.env.example` (no credentials committed).
+- Added `tests/Feature/ForecastingPredictionTest.php` covering baseline determinism, `SpecialDay` handling, mocked Gemini integration, and all error/fallback scenarios.
+
+### Changed
+
+- Bound `MenuPredictorInterface` to `GeminiMenuPredictor` in `App\Providers\AppServiceProvider`.
+- Refactored `MenuPredictionController::run()` to use `MenuPredictorInterface` via constructor injection and include `meta` baseline comparison details in the JSON response.
+- Applied `throttle:15,1` rate limiting middleware to `POST /api/menus/{menuId}/predictions` in `routes/web.php` (PRD NFR-02).
+
+## [0.4.1] - 2026-12-26
 
 ### Fixed
 
