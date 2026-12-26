@@ -7,6 +7,7 @@ import {
     useState,
     type FormEvent,
 } from 'react';
+import { EmptyState } from '@/components/frs/empty-state';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
@@ -190,7 +191,8 @@ export default function MenusPage() {
                     title="Resep & Menu"
                     description="Kelola katalog menu restoran beserta takaran bahan baku per porsi"
                     action={
-                        canManage && (
+                        canManage &&
+                        menus.length > 0 && (
                             <Button
                                 type="button"
                                 onClick={() =>
@@ -394,9 +396,51 @@ export default function MenusPage() {
                             })}
 
                             {filtered.length === 0 && (
-                                <p className="frs-panel col-span-full p-10 text-center text-sm text-[#6b7c71]">
-                                    Belum ada menu yang cocok.
-                                </p>
+                                <div className="frs-panel col-span-full">
+                                    <EmptyState
+                                        icon={ChefHat}
+                                        title={
+                                            menus.length === 0
+                                                ? 'Belum ada menu yang terdaftar'
+                                                : 'Tidak ada menu yang cocok dengan filter'
+                                        }
+                                        description={
+                                            menus.length === 0
+                                                ? 'Tambahkan menu restoran terlebih dahulu agar dapat digunakan pada transaksi kasir dan prediksi permintaan.'
+                                                : 'Coba ubah kata kunci pencarian atau pilih kategori "Semua" untuk melihat seluruh menu.'
+                                        }
+                                        action={
+                                            menus.length === 0 ? (
+                                                canManage && (
+                                                    <Button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setShowCreateForm(
+                                                                true,
+                                                            )
+                                                        }
+                                                        className="h-10 rounded-xl bg-[#1f5a37] px-4 text-xs font-semibold text-white hover:bg-[#17462a]"
+                                                    >
+                                                        <Plus className="size-4" />
+                                                        Tambah Menu Pertama
+                                                    </Button>
+                                                )
+                                            ) : (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() => {
+                                                        setQuery('');
+                                                        setCategory('Semua');
+                                                    }}
+                                                    className="h-9 rounded-xl text-xs font-semibold"
+                                                >
+                                                    Reset Filter
+                                                </Button>
+                                            )
+                                        }
+                                    />
+                                </div>
                             )}
                         </div>
                     </div>

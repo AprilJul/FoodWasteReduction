@@ -108,3 +108,17 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Bound `MenuPredictorInterface` to `GeminiMenuPredictor` in `App\Providers\AppServiceProvider`.
 - Refactored `MenuPredictionController::run()` to use `MenuPredictorInterface` via constructor injection and include `meta` baseline comparison details in the JSON response.
 - Applied `throttle:15,1` rate limiting middleware to `POST /api/menus/{menuId}/predictions` in `routes/web.php` (PRD NFR-02).
+
+## [0.5.0] - 2026-12-26
+
+### Added
+
+- Added reusable `EmptyState` component (`resources/js/components/frs/empty-state.tsx`) providing contextual explanations, next-step guidance, and relevant CTAs across operational pages.
+- Added global scrollbar stability (`scrollbar-gutter: stable`, thin forest-green scrollbar with cross-browser fallbacks), overscroll rubber-band support, motion primitives (`frs-pulse-confirm`, `frs-stage-focus`, `frs-icon-swap`), and `prefers-reduced-motion` support in `resources/css/app.css`.
+
+### Changed
+
+- Updated `Notice` (`resources/js/components/frs/notice.tsx`) with pulse-to-confirm feedback on success and staged entrance on errors.
+- Updated `PasswordInput` (`resources/js/components/password-input.tsx`) with blur-based icon crossfade transitions and `Button` (`resources/js/components/ui/button.tsx`) with `ease-in-out` micro-interaction feedback.
+- Removed rounded pill text backgrounds and deduplicated header/hero CTAs (`Login` and `Dashboard`) in `resources/js/pages/welcome.tsx`.
+- Replaced non-informative empty states and deduplicated empty-state create CTAs across `menus.tsx`, `inventory.tsx`, `orders.tsx`, `forecasts.tsx`, and `purchasing.tsx`.

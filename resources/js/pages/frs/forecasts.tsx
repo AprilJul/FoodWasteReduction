@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { CircleHelp, FlaskConical, Gauge, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { EmptyState } from '@/components/frs/empty-state';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
@@ -273,12 +274,13 @@ export default function ForecastsPage() {
                                     </div>
                                 </>
                             ) : (
-                                <p className="mt-6 text-sm text-[#6b7c71]">
-                                    Pilih menu dan tanggal target lalu klik{' '}
-                                    <strong>Jalankan Prediksi</strong> untuk
-                                    melihat proyeksi porsi serta kebutuhan
-                                    bahannya.
-                                </p>
+                                <EmptyState
+                                    icon={TrendingUp}
+                                    compact
+                                    className="mt-4"
+                                    title="Belum ada hasil proyeksi"
+                                    description="Pilih menu restoran dan tanggal target di formulir sebelah kiri, lalu klik Jalankan Prediksi untuk menghitung proyeksi porsi dan kebutuhan bahan baku."
+                                />
                             )}
                         </div>
                     </div>
