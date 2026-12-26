@@ -108,3 +108,11 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Bound `MenuPredictorInterface` to `GeminiMenuPredictor` in `App\Providers\AppServiceProvider`.
 - Refactored `MenuPredictionController::run()` to use `MenuPredictorInterface` via constructor injection and include `meta` baseline comparison details in the JSON response.
 - Applied `throttle:15,1` rate limiting middleware to `POST /api/menus/{menuId}/predictions` in `routes/web.php` (PRD NFR-02).
+
+## [0.4.1] - 2026-12-26
+
+### Fixed
+
+- Fixed PostgreSQL `SQLSTATE[23505]` duplicate key error on `menu_predictions_menu_id_tanggal_prediksi_unique` when re-running a prediction for the same `menu_id` and `tanggal_prediksi` by performing an atomic update-or-create inside `DB::transaction` with `lockForUpdate()` in `MenuPredictionController::run()`, preserving the unique constraint and existing `prediction_id`.
+- Added double-submit guard and update confirmation message in `resources/js/pages/frs/forecasts.tsx`.
+- Added `tests/Feature/MenuPredictionDuplicateTest.php` covering new, repeated, different-date, and different-menu prediction scenarios.
