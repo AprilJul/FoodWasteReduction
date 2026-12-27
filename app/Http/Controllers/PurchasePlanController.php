@@ -14,13 +14,21 @@ class PurchasePlanController extends Controller
     {
         abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
 
-        return response()->json(DB::table('purchase_plans')->orderByDesc('tanggal_evaluasi')->paginate(20));
+        $query = DB::table('purchase_plans')->orderByDesc('tanggal_evaluasi');
+        if ($request->user()->hasRole(Role::PURCHASING_STAFF)) {
+            $query->where('status', 'DISETUJUI');
+        }
+
+        return response()->json($query->paginate(20));
     }
 
     public function show(Request $request, int $planId): JsonResponse
     {
         abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
         $plan = DB::table('purchase_plans')->where('id', $planId)->firstOrFail();
+        if ($request->user()->hasRole(Role::PURCHASING_STAFF)) {
+            abort_unless($plan->status === 'DISETUJUI', 403, 'Purchasing Staff hanya dapat melihat rencana pembelian yang telah disetujui Manager.');
+        }
         $plan->recommendations = DB::table('purchase_recommendations')->join('ingredients', 'ingredients.ingredient_id', '=', 'purchase_recommendations.ingredient_id')
             ->where('purchase_plan_id', $planId)->get(['purchase_recommendations.*', 'ingredients.nama_bahan', 'ingredients.satuan']);
 
@@ -29,7 +37,7 @@ class PurchasePlanController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
         $data = $request->validate([
             'tanggal_evaluasi' => ['required', 'date'], 'periode_mulai' => ['required', 'date'],
             'periode_selesai' => ['required', 'date', 'after_or_equal:periode_mulai'],
@@ -71,12 +79,23 @@ class PurchasePlanController extends Controller
                 'status' => 'DISETUJUI', 'tanggal_beli_disetujui' => $data['tanggal_beli'],
                 'penyetujui_id' => $request->user()->id, 'updated_at' => now(),
             ]);
-            DB::table('user_notifications')->insert([
-                'penerima_id' => $plan->created_by ?? $request->user()->id,
-                'purchase_plan_id' => $planId,
-                'pesan' => 'Purchase plan #'.$planId.' telah disetujui untuk '.$data['tanggal_beli'].'.',
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
+            $purchasingIds = DB::table('users')
+                ->where('role', Role::PURCHASING_STAFF->value)
+                ->pluck('id')
+                ->all();
+
+            $recipientIds = $purchasingIds !== []
+                ? $purchasingIds
+                : [($plan->created_by ?? $request->user()->id)];
+
+            foreach (array_unique($recipientIds) as $recipientId) {
+                DB::table('user_notifications')->insert([
+                    'penerima_id' => $recipientId,
+                    'purchase_plan_id' => $planId,
+                    'pesan' => 'Purchase plan #'.$planId.' telah disetujui Manager untuk tanggal beli '.$data['tanggal_beli'].'. Silakan proses Purchase Order.',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
 
             return DB::table('purchase_plans')->where('id', $planId)->first();
         });

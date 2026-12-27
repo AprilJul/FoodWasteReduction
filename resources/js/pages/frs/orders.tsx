@@ -81,9 +81,9 @@ export default function OrdersPage() {
     const page = usePage();
     const { auth } = page.props;
     const role = auth.user.role ?? 'KASIR';
-    const canProcess = role === 'KITCHEN_STAFF' || role === 'MANAGER';
-    const canCancel = role === 'KASIR' || role === 'MANAGER';
-    const canCreate = role === 'KASIR' || role === 'MANAGER';
+    const canProcess = role === 'KITCHEN_STAFF';
+    const canCancel = role === 'KASIR';
+    const canCreate = role === 'KASIR';
 
     const urlTab = useMemo(() => {
         const search = page.url.split('?')[1] ?? '';
@@ -123,16 +123,16 @@ export default function OrdersPage() {
 
     const load = useCallback(async () => {
         try {
-            const [orderData, menuData] = await Promise.all([
-                frsApi<PageData<Order>>('/api/orders'),
-                frsApi<PageData<Menu>>('/api/menus'),
-            ]);
+            const orderData = await frsApi<PageData<Order>>('/api/orders');
             setOrders(orderData.data);
-            setMenus(menuData.data.filter((menu) => menu.status_aktif));
+            if (canCreate) {
+                const menuData = await frsApi<PageData<Menu>>('/api/menus');
+                setMenus(menuData.data.filter((menu) => menu.status_aktif));
+            }
         } catch (reason) {
             setError(errorMessage(reason));
         }
-    }, []);
+    }, [canCreate]);
 
     useEffect(() => {
         void load();

@@ -128,3 +128,55 @@ test('correct password must be provided to update password', function () {
         ->assertSessionHasErrors('current_password')
         ->assertRedirect(route('security.edit'));
 });
+
+test('confirming password via security popup redirects back to settings security instead of dashboard', function () {
+    $user = User::factory()->create();
+
+    // First-time visit to /settings/security stores intended URL and renders popup
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/security')
+            ->where('passwordConfirmed', false),
+        );
+
+    // Wrong password stays in verification flow with validation error
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->post(route('password.confirm.store'), [
+            'password' => 'wrong-password',
+        ])
+        ->assertSessionHasErrors('password')
+        ->assertRedirect(route('security.edit'));
+
+    // Correct password redirects back to /settings/security (NOT /dashboard)
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->post(route('password.confirm.store'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('security.edit'));
+
+    // Subsequent visit does not require re-entering password
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/security')
+            ->where('passwordConfirmed', true),
+        );
+});
+
+test('confirming password preserves intended url for other pages using security popup', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->from(route('profile.edit'))
+        ->post(route('password.confirm.store'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+});

@@ -22,6 +22,10 @@ class SecurityController extends Controller
         $timeout = (int) config('auth.password_timeout', 10800);
         $passwordConfirmed = $confirmedAt > 0 && (time() - $confirmedAt) < $timeout;
 
+        if (! $passwordConfirmed) {
+            $request->session()->put('url.intended', $request->fullUrl());
+        }
+
         return Inertia::render('settings/security', [
             'passwordConfirmed' => $passwordConfirmed,
             'canManagePasskeys' => Features::canManagePasskeys(),

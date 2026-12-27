@@ -9,8 +9,10 @@ use Illuminate\Support\Facades\DB;
 
 class SpecialDayController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('special_days')->orderBy('tanggal')->paginate(30));
     }
 
@@ -23,8 +25,9 @@ class SpecialDayController extends Controller
         return response()->json(DB::table('special_days')->where('id', $id)->first(), 201);
     }
 
-    public function isSpecialDay(string $date): JsonResponse
+    public function isSpecialDay(Request $request, string $date): JsonResponse
     {
+        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
         $specialDay = DB::table('special_days')->whereDate('tanggal', $date)->first();
 
         return response()->json(['tanggal' => $date, 'is_special_day' => $specialDay !== null, 'keterangan' => $specialDay?->keterangan]);
