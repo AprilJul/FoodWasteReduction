@@ -178,7 +178,7 @@ export function AppSidebar() {
         <Sidebar
             collapsible="icon"
             variant="inset"
-            className="border-r border-[#e5ebe3] bg-[#f7f8f5] dark:border-sidebar-border dark:bg-sidebar"
+            className="border-r border-[#e5ebe3] bg-[#f7f8f5]"
         >
             <SidebarHeader className="px-3 pt-4 pb-2">
                 <SidebarMenu>
@@ -205,7 +205,7 @@ export function AppSidebar() {
                 <NavMain items={mainNavItems} />
             </SidebarContent>
 
-            <SidebarFooter className="border-t border-[#e7ece5] p-3 dark:border-sidebar-border">
+            <SidebarFooter className="border-t border-[#e7ece5] p-3">
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

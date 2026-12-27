@@ -23,7 +23,7 @@ export default function Login({ status, canResetPassword }: Props) {
         <>
             <Head title="Masuk ke FRS" />
 
-            <PasskeyVerify />
+            <PasskeyVerify separatorClassName="bg-[#f8faf7] text-[#5d6e63]" />
 
             {status && (
                 <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
