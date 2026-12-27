@@ -133,11 +133,11 @@ export default function Welcome() {
 
                         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 lg:grid-cols-[1.08fr_0.92fr] lg:px-10">
                             <div className="max-w-xl">
-                                <span className="inline-flex items-center rounded-full bg-[#e5efe2] px-4 py-1.5 text-xs font-semibold text-[#235838]">
+                                <p className="text-xs font-bold tracking-[0.14em] text-[#1f5a37] uppercase">
                                     FoodWaste Reduction System
-                                </span>
+                                </p>
 
-                                <h1 className="mt-5 text-4xl leading-[1.12] font-extrabold tracking-[-0.03em] text-[#142319] sm:text-5xl lg:text-[3.25rem]">
+                                <h1 className="mt-4 text-4xl leading-[1.12] font-extrabold tracking-[-0.03em] text-[#142319] sm:text-5xl lg:text-[3.25rem]">
                                     Kurangi Food Waste, Tingkatkan Efisiensi
                                     Operasional Restoran
                                 </h1>
@@ -153,37 +153,26 @@ export default function Welcome() {
                                     {auth.user ? (
                                         <Button
                                             size="lg"
+                                            variant="outline"
+                                            asChild
+                                            className="h-12 rounded-xl border-[#cdd8ca] bg-white px-7 text-sm font-semibold text-[#1c3325] hover:bg-[#edf3eb]"
+                                        >
+                                            <a href="#fitur">
+                                                Jelajahi Fitur
+                                                <ArrowRight className="size-4" />
+                                            </a>
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            size="lg"
                                             asChild
                                             className="h-12 rounded-xl bg-[#1f5a37] px-7 text-sm font-semibold text-white shadow-md shadow-[#1f5a37]/20 hover:bg-[#17462a]"
                                         >
-                                            <Link href={dashboard()}>
-                                                Buka Dashboard
+                                            <Link href={register()}>
+                                                Mulai Sekarang
                                                 <ArrowRight className="size-4" />
                                             </Link>
                                         </Button>
-                                    ) : (
-                                        <>
-                                            <Button
-                                                size="lg"
-                                                asChild
-                                                className="h-12 rounded-xl bg-[#1f5a37] px-7 text-sm font-semibold text-white shadow-md shadow-[#1f5a37]/20 hover:bg-[#17462a]"
-                                            >
-                                                <Link href={register()}>
-                                                    Mulai Sekarang
-                                                    <ArrowRight className="size-4" />
-                                                </Link>
-                                            </Button>
-                                            <Button
-                                                size="lg"
-                                                variant="outline"
-                                                asChild
-                                                className="h-12 rounded-xl border-[#cdd8ca] bg-white px-7 text-sm font-semibold text-[#1c3325] hover:bg-[#edf3eb]"
-                                            >
-                                                <Link href={login()}>
-                                                    Login
-                                                </Link>
-                                            </Button>
-                                        </>
                                     )}
                                 </div>
                             </div>
@@ -292,10 +281,10 @@ export default function Welcome() {
                             <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#1b5232] via-[#17462a] to-[#113520] p-8 text-white shadow-xl sm:p-12">
                                 <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">
                                     <div>
-                                        <span className="inline-flex rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-lime-200">
+                                        <p className="text-xs font-bold tracking-[0.14em] text-lime-200 uppercase">
                                             Dampak Operasional Nyata
-                                        </span>
-                                        <h2 className="mt-4 text-3xl font-bold tracking-tight">
+                                        </p>
+                                        <h2 className="mt-3 text-3xl font-bold tracking-tight">
                                             Keputusan stok lebih akurat, limbah
                                             dapur lebih terkendali
                                         </h2>

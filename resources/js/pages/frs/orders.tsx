@@ -16,6 +16,7 @@ import {
     X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { EmptyState } from '@/components/frs/empty-state';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
@@ -452,15 +453,31 @@ export default function OrdersPage() {
                                 })}
 
                                 {filteredMenus.length === 0 && (
-                                    <div className="frs-panel col-span-full flex flex-col items-center justify-center px-6 py-12 text-center">
-                                        <ShoppingBag className="size-8 text-[#96a69b]" />
-                                        <p className="mt-3 text-sm font-semibold text-[#334439]">
-                                            Belum ada menu aktif yang cocok
-                                        </p>
-                                        <p className="mt-1 text-xs text-[#6c7d72]">
-                                            Pastikan menu aktif tersedia di
-                                            katalog dan memiliki resep bahan.
-                                        </p>
+                                    <div className="frs-panel col-span-full">
+                                        <EmptyState
+                                            icon={ShoppingBag}
+                                            title="Tidak ada menu aktif yang cocok"
+                                            description="Ubah kata kunci pencarian atau pilih kategori lain. Pastikan menu sudah berstatus aktif di halaman Resep & Menu."
+                                            action={
+                                                (searchQuery ||
+                                                    selectedCategory !==
+                                                        'Semua') && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        onClick={() => {
+                                                            setSearchQuery('');
+                                                            setSelectedCategory(
+                                                                'Semua',
+                                                            );
+                                                        }}
+                                                        className="h-9 rounded-xl text-xs font-semibold"
+                                                    >
+                                                        Reset Filter
+                                                    </Button>
+                                                )
+                                            }
+                                        />
                                     </div>
                                 )}
                             </div>
@@ -748,9 +765,29 @@ export default function OrdersPage() {
                                 ))}
 
                                 {filteredOrders.length === 0 && (
-                                    <p className="p-10 text-center text-sm text-[#6b7c71]">
-                                        Belum ada pesanan untuk filter ini.
-                                    </p>
+                                    <EmptyState
+                                        icon={ShoppingBag}
+                                        title="Belum ada pesanan pada filter ini"
+                                        description={
+                                            statusFilter === 'SEMUA'
+                                                ? 'Pesanan yang diinput oleh Kasir akan muncul secara otomatis di daftar ini.'
+                                                : 'Tidak ada pesanan dengan status tersebut saat ini. Pilih filter "Semua" untuk melihat seluruh pesanan.'
+                                        }
+                                        action={
+                                            statusFilter !== 'SEMUA' && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        setStatusFilter('SEMUA')
+                                                    }
+                                                    className="h-9 rounded-xl text-xs font-semibold"
+                                                >
+                                                    Tampilkan Semua Pesanan
+                                                </Button>
+                                            )
+                                        }
+                                    />
                                 )}
                             </div>
                         </div>

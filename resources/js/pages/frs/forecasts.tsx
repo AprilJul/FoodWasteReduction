@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { CircleHelp, FlaskConical, Gauge, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { EmptyState } from '@/components/frs/empty-state';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
 import { Button } from '@/components/ui/button';
@@ -153,7 +154,7 @@ export default function ForecastsPage() {
                         </div>
 
                         <div className="grid gap-4 sm:grid-cols-3">
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439] sm:col-span-3">
+                            <label className="frs-field-label sm:col-span-3">
                                 Menu Restoran
                                 <select
                                     required
@@ -172,7 +173,7 @@ export default function ForecastsPage() {
                                     ))}
                                 </select>
                             </label>
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Tanggal Target
                                 <Input
                                     required
@@ -185,7 +186,7 @@ export default function ForecastsPage() {
                                     className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Parameter Alpha (0–1)
                                 <Input
                                     required
@@ -277,12 +278,13 @@ export default function ForecastsPage() {
                                     </div>
                                 </>
                             ) : (
-                                <p className="mt-6 text-sm text-[#6b7c71]">
-                                    Pilih menu dan tanggal target lalu klik{' '}
-                                    <strong>Jalankan Prediksi</strong> untuk
-                                    melihat proyeksi porsi serta kebutuhan
-                                    bahannya.
-                                </p>
+                                <EmptyState
+                                    icon={TrendingUp}
+                                    compact
+                                    className="mt-4"
+                                    title="Belum ada hasil proyeksi"
+                                    description="Pilih menu restoran dan tanggal target di formulir sebelah kiri, lalu klik Jalankan Prediksi untuk menghitung proyeksi porsi dan kebutuhan bahan baku."
+                                />
                             )}
                         </div>
                     </div>
@@ -355,7 +357,7 @@ export default function ForecastsPage() {
                                 </div>
                             </div>
 
-                            <label className="block space-y-1.5 text-xs font-semibold text-[#334439]">
+                            <label className="frs-field-label">
                                 Porsi Terjual Aktual
                                 <Input
                                     required
