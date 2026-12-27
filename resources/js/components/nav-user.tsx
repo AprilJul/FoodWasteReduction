@@ -36,17 +36,17 @@ export function NavUser() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
-                            className="group h-12 rounded-xl px-2 text-[#1d2b22] hover:bg-[#eaf1e8] data-[state=open]:bg-[#eaf1e8] dark:text-sidebar-foreground"
+                            className="group h-12 rounded-xl px-2 text-[#1d2b22] hover:bg-[#eaf1e8] data-[state=open]:bg-[#eaf1e8]"
                             data-test="sidebar-menu-button"
                         >
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#e3ece1] text-[#285338] dark:bg-sidebar-accent dark:text-emerald-300">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#e3ece1] text-[#285338]">
                                 <UserRound className="size-4" />
                             </span>
                             <div className="grid flex-1 text-left leading-tight">
-                                <span className="truncate text-sm font-semibold text-[#17241b] dark:text-foreground">
+                                <span className="truncate text-sm font-semibold text-[#17241b]">
                                     {roleInfo.shortLabel}
                                 </span>
-                                <span className="truncate text-xs text-[#647569] dark:text-muted-foreground">
+                                <span className="truncate text-xs text-[#647569]">
                                     {auth.user.email}
                                 </span>
                             </div>

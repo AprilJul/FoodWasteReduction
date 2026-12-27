@@ -62,7 +62,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
                                 className={
                                     active
                                         ? 'h-10 rounded-xl bg-[#1f5a37] px-3.5 font-semibold text-white shadow-xs hover:bg-[#1a4d2f] hover:text-white data-[active=true]:bg-[#1f5a37] data-[active=true]:text-white'
-                                        : 'h-10 rounded-xl px-3.5 font-medium text-[#37463c] hover:bg-[#eaf1e8] hover:text-[#1b4d2f] dark:text-sidebar-foreground dark:hover:bg-sidebar-accent'
+                                        : 'h-10 rounded-xl px-3.5 font-medium text-[#37463c] hover:bg-[#eaf1e8] hover:text-[#1b4d2f]'
                                 }
                             >
                                 <Link href={item.href} prefetch>

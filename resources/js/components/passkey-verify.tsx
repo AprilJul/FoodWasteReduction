@@ -15,6 +15,7 @@ type Props = {
     label?: string;
     loadingLabel?: string;
     separator?: string;
+    separatorClassName?: string;
 };
 
 export default function PasskeyVerify({
@@ -22,6 +23,7 @@ export default function PasskeyVerify({
     label,
     loadingLabel,
     separator,
+    separatorClassName,
 }: Props = {}) {
     const { verify, isLoading, error, isSupported } = usePasskeyVerify({
         ...(routes && {
@@ -64,7 +66,13 @@ export default function PasskeyVerify({
                     <Separator className="w-full" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">
+                    <span
+                        className={
+                            separatorClassName
+                                ? `px-2 ${separatorClassName}`
+                                : 'bg-background px-2 text-muted-foreground'
+                        }
+                    >
                         {separator ?? 'Or continue with email'}
                     </span>
                 </div>

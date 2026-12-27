@@ -19,10 +19,10 @@ export function PageHeading({
                         {eyebrow}
                     </p>
                 )}
-                <h1 className="text-2xl font-bold tracking-tight text-[#16241b] sm:text-[1.7rem] dark:text-foreground">
+                <h1 className="text-2xl font-bold tracking-tight text-[#16241b] sm:text-[1.7rem]">
                     {title}
                 </h1>
-                <p className="mt-1 max-w-2xl text-sm text-[#5d6e63] dark:text-muted-foreground">
+                <p className="mt-1 max-w-2xl text-sm text-[#5d6e63]">
                     {description}
                 </p>
             </div>

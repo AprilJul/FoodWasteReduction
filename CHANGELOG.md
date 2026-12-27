@@ -138,3 +138,12 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Fixed input focus ring colliding with field labels by adding `.frs-field-label` (`flex flex-col gap-2`) in `resources/css/app.css` and replacing broken `space-y-1.5` on `<label>` elements wrapping raw text nodes and inputs across `dashboard.tsx`, `forecasts.tsx`, `inventory.tsx`, `menus.tsx`, and `purchasing.tsx`.
 - Fixed optical centering of native dropdown/select chevron buttons by styling `.frs-select` and adding `.frs-select-compact` with `appearance-none`, custom chevron SVG positioned at `right 0.875rem center`, and balanced `pl-3.5 pr-10` padding across toolbar period selectors, role selectors, and form selects.
 - Improved optical centering and hit-target alignment in shared UI components (`input.tsx`, `select.tsx`, `button.tsx`, `password-input.tsx`, `page-heading.tsx`, `dialog.tsx`, and `dropdown-menu.tsx`).
+
+## [0.6.0] - 2026-12-27
+
+### Removed — Feature Removal: Appearance (Dark Mode)
+
+- Removed the Appearance (Light Mode / Dark Mode) settings feature, including route `settings/appearance`, middleware `App\Http\Middleware\HandleAppearance`, cookie exception `appearance` in `bootstrap/app.php`, settings navigation item in `resources/js/layouts/settings/layout.tsx`, and files `resources/js/pages/settings/appearance.tsx`, `resources/js/components/appearance-tabs.tsx`, `resources/js/hooks/use-appearance.tsx`, and `resources/js/routes/appearance/index.ts`.
+- Cleaned all Dark Mode implementations from `resources/views/app.blade.php`, `resources/js/app.tsx`, `resources/css/app.css`, `resources/js/components/ui/sonner.tsx`, `resources/js/components/two-factor-setup-modal.tsx`, and all `dark:` Tailwind utility classes across `resources/js/`.
+- Standardized the application to exclusively use Light Mode (`color-scheme: light`) without system dark mode detection or theme switching.
+- Updated `context-for-ai-agent/design.md` to remove Dark Mode color tokens and rules so documentation reflects Light Mode exclusively.
