@@ -24,6 +24,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Notice } from '@/components/frs/notice';
 import { PageHeading } from '@/components/frs/page-heading';
+import { PasswordResetRequestsPanel } from '@/components/frs/password-reset-requests-panel';
 import {
     PredictionChart,
     type ChartPoint,
@@ -1000,6 +1001,18 @@ export default function Dashboard({
 
                 <Notice message={notice} />
                 <Notice message={error} tone="error" />
+
+                <PasswordResetRequestsPanel
+                    onFeedback={(msg, tone) => {
+                        if (tone === 'error') {
+                            setError(msg);
+                            setNotice('');
+                        } else {
+                            setNotice(msg);
+                            setError('');
+                        }
+                    }}
+                />
 
                 {/* 4 KPI Cards matching Reference Panel 4 */}
                 <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
