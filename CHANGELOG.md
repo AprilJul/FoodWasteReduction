@@ -147,3 +147,19 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Cleaned all Dark Mode implementations from `resources/views/app.blade.php`, `resources/js/app.tsx`, `resources/css/app.css`, `resources/js/components/ui/sonner.tsx`, `resources/js/components/two-factor-setup-modal.tsx`, and all `dark:` Tailwind utility classes across `resources/js/`.
 - Standardized the application to exclusively use Light Mode (`color-scheme: light`) without system dark mode detection or theme switching.
 - Updated `context-for-ai-agent/design.md` to remove Dark Mode color tokens and rules so documentation reflects Light Mode exclusively.
+
+## [0.7.0] - 2026-12-27
+
+### Added
+
+- Added Manager-approved Forgot Password workflow (`PasswordResetRequest` model, `password_reset_requests` migration, and `PasswordResetRequestController`) with `PENDING`/`APPROVED`/`REJECTED`/`COMPLETED` states, Manager in-app notifications, 60-minute approval expiry, 6-digit email OTP ownership verification (15-minute expiry), single-use SHA-256 reset token, rate limiting (`throttle:5,1`), and JSON audit logging.
+- Added `PasswordResetRequestsPanel` (`resources/js/components/frs/password-reset-requests-panel.tsx`) on the Manager Dashboard to review, approve, or reject incoming password reset requests (blocking self-approval and non-Manager access at the backend).
+- Added unique index migration (`2026_12_27_000001_add_unique_index_to_users_name.php`) and `Rule::unique(User::class, 'name')` validation in `ProfileValidationRules`.
+- Added `tests/Feature/AuthWorkflowOverhaulTest.php` covering `name`-based login, unique `name` registration, Manager-approved Forgot Password end-to-end flow, self-approval prevention, and single-use token invalidation.
+
+### Changed
+
+- Changed login identity from `email` to `name` in `config/fortify.php` (`username => 'name'`, `lowercase_usernames => false`) and `resources/js/pages/auth/login.tsx`, while retaining `email` for verification and password recovery and preserving Passkey authentication.
+- Restricted supported authentication methods to **Password** and **Passkey** only by disabling Fortify `twoFactorAuthentication` and `resetPasswords` in `config/fortify.php`, removing 2FA UI from `resources/js/pages/settings/security.tsx`, and cleaning `SecurityController` and `FortifyServiceProvider`.
+- Converted Profile → Security password verification from a separate redirect page into a centered modal dialog (`Verifikasi Identitas`) in `resources/js/pages/settings/security.tsx` with show/hide password toggle, inline validation errors, and Cancel/Verify actions.
+- Updated `resources/js/pages/auth/forgot-password.tsx` to implement the 3-step Manager-approved + email OTP recovery flow and updated `context-for-ai-agent/design.md` with the new authentication and security specifications.
