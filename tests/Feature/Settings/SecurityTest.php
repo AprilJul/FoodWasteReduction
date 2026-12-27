@@ -67,6 +67,32 @@ test('security page renders without two factor when feature is disabled', functi
         );
 });
 
+test('security page displays password confirmation modal state and passkeys only', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/security')
+            ->where('passwordConfirmed', false)
+            ->where('canManagePasskeys', true)
+            ->where('passkeys', [])
+            ->missing('canManageTwoFactor')
+            ->missing('twoFactorEnabled'),
+        );
+
+    $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/security')
+            ->where('passwordConfirmed', true)
+            ->where('canManagePasskeys', true),
+        );
+});
+
 test('password can be updated', function () {
     $user = User::factory()->create();
 

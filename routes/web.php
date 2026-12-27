@@ -7,6 +7,7 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\MenuPredictionController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PasswordResetRequestController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\PurchasePlanController;
 use App\Http\Controllers\PurchaseRecommendationController;
@@ -18,6 +19,22 @@ use App\Http\Controllers\WasteRecordController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('forgot-password', [PasswordResetRequestController::class, 'create'])->name('password.request');
+    Route::post('forgot-password/request', [PasswordResetRequestController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('password.reset-request.store');
+    Route::post('forgot-password/verify-email', [PasswordResetRequestController::class, 'sendEmailOtp'])
+        ->middleware('throttle:5,1')
+        ->name('password.reset-request.verify-email');
+    Route::post('forgot-password/verify-otp', [PasswordResetRequestController::class, 'verifyEmailOtp'])
+        ->middleware('throttle:5,1')
+        ->name('password.reset-request.verify-otp');
+    Route::post('forgot-password/complete', [PasswordResetRequestController::class, 'complete'])
+        ->middleware('throttle:5,1')
+        ->name('password.reset-request.complete');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -90,6 +107,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('special-days/{date}', [SpecialDayController::class, 'isSpecialDay'])->name('special-days.check');
         Route::get('users', [UserRoleController::class, 'index'])->name('users.index');
         Route::patch('users/{userId}/role', [UserRoleController::class, 'update'])->name('users.role');
+        Route::get('password-reset-requests', [PasswordResetRequestController::class, 'index'])->name('password-reset-requests.index');
+        Route::post('password-reset-requests/{requestId}/approve', [PasswordResetRequestController::class, 'approve'])
+            ->whereNumber('requestId')
+            ->name('password-reset-requests.approve');
+        Route::post('password-reset-requests/{requestId}/reject', [PasswordResetRequestController::class, 'reject'])
+            ->whereNumber('requestId')
+            ->name('password-reset-requests.reject');
     });
 });
 
