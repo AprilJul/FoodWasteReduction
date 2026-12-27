@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { Lock, Mail } from 'lucide-react';
+import { Lock, User } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
@@ -23,7 +23,10 @@ export default function Login({ status, canResetPassword }: Props) {
         <>
             <Head title="Masuk ke FRS" />
 
-            <PasskeyVerify separatorClassName="bg-[#f8faf7] text-[#5d6e63]" />
+            <PasskeyVerify
+                separator="Atau masuk dengan nama & password"
+                separatorClassName="bg-[#f8faf7] text-[#5d6e63]"
+            />
 
             {status && (
                 <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
@@ -41,24 +44,24 @@ export default function Login({ status, canResetPassword }: Props) {
                         <div className="grid gap-4">
                             <div className="grid gap-1.5">
                                 <Label
-                                    htmlFor="email"
+                                    htmlFor="name"
                                     className="flex items-center gap-1.5 text-sm font-medium text-[#2c3b31]"
                                 >
-                                    <Mail className="size-3.5 text-[#5b6d61]" />
-                                    Email
+                                    <User className="size-3.5 text-[#5b6d61]" />
+                                    Nama
                                 </Label>
                                 <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
+                                    id="name"
+                                    type="text"
+                                    name="name"
                                     required
                                     autoFocus
                                     tabIndex={1}
-                                    autoComplete="email"
-                                    placeholder="Masukkan email"
+                                    autoComplete="username"
+                                    placeholder="Masukkan nama akun"
                                     className="h-11 rounded-xl border-[#d8e1d6] bg-white px-4 text-sm shadow-none focus-visible:border-[#1f5a37] focus-visible:ring-[#1f5a37]/20"
                                 />
-                                <InputError message={errors.email} />
+                                <InputError message={errors.name} />
                             </div>
 
                             <div className="grid gap-1.5">

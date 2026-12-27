@@ -1,32 +1,127 @@
-import { Form, Head } from '@inertiajs/react';
-import { useRef } from 'react';
+import { Form, Head, router } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
+import { useRef, useState } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/security';
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
 import ManagePasskeys from '@/components/manage-passkeys';
-import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
-import ManageTwoFactor from '@/components/manage-two-factor';
+import PasswordInput from '@/components/password-input';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { store as confirmPasswordStore } from '@/routes/password/confirm';
+import { edit as editProfile } from '@/routes/profile';
+import { edit } from '@/routes/security';
 
-// oxfmt-ignore
 type Props = {
+    passwordConfirmed: boolean;
     passwordRules: string;
-} & ManagePasskeysProps &
-    ManageTwoFactorProps;
+} & ManagePasskeysProps;
 
 export default function Security(props: Props) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
+    const [verified, setVerified] = useState(props.passwordConfirmed);
+    const [verifyModalOpen, setVerifyModalOpen] = useState(
+        !props.passwordConfirmed,
+    );
+
+    function handleCancelVerification() {
+        setVerifyModalOpen(false);
+        router.visit(editProfile());
+    }
 
     return (
         <>
             <Head title="Security settings" />
 
             <h1 className="sr-only">Security settings</h1>
+
+            <Dialog
+                open={verifyModalOpen}
+                onOpenChange={(open) => {
+                    if (!open && !verified) {
+                        handleCancelVerification();
+                    } else {
+                        setVerifyModalOpen(open);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <div className="mb-1 flex items-center gap-2.5">
+                            <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-primary">
+                                <ShieldCheck
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            <DialogTitle>Verifikasi Identitas</DialogTitle>
+                        </div>
+                        <DialogDescription>
+                            Masukkan password Anda untuk memverifikasi identitas
+                            sebelum melanjutkan.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <Form
+                        {...confirmPasswordStore.form()}
+                        resetOnError={['password']}
+                        onSuccess={() => {
+                            setVerified(true);
+                            setVerifyModalOpen(false);
+                        }}
+                        className="space-y-4"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="verify_identity_password">
+                                        Password
+                                    </Label>
+                                    <PasswordInput
+                                        id="verify_identity_password"
+                                        name="password"
+                                        required
+                                        autoFocus
+                                        autoComplete="current-password"
+                                        placeholder="Masukkan password Anda"
+                                    />
+                                    <InputError message={errors.password} />
+                                </div>
+
+                                <DialogFooter className="gap-2 pt-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleCancelVerification}
+                                        disabled={processing}
+                                    >
+                                        Batal
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        data-test="confirm-identity-button"
+                                    >
+                                        {processing && <Spinner />}
+                                        Verifikasi
+                                    </Button>
+                                </DialogFooter>
+                            </>
+                        )}
+                    </Form>
+                </DialogContent>
+            </Dialog>
 
             <div className="space-y-6">
                 <Heading
@@ -123,12 +218,6 @@ export default function Security(props: Props) {
                     )}
                 </Form>
             </div>
-
-            <ManageTwoFactor
-                canManageTwoFactor={props.canManageTwoFactor}
-                requiresConfirmation={props.requiresConfirmation}
-                twoFactorEnabled={props.twoFactorEnabled}
-            />
 
             <ManagePasskeys
                 canManagePasskeys={props.canManagePasskeys}
