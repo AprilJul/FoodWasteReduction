@@ -56,7 +56,7 @@ export default function Security(props: Props) {
                     }
                 }}
             >
-                <DialogContent className="sm:max-w-md">
+                <DialogContent showCloseButton={false} className="sm:max-w-md">
                     <DialogHeader>
                         <div className="mb-1 flex items-center gap-2.5">
                             <span className="flex size-9 items-center justify-center rounded-xl bg-secondary text-primary">

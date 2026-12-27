@@ -91,8 +91,7 @@ const planStatusTone: Record<string, string> = {
 export default function PurchasingPage() {
     const page = usePage();
     const { auth } = page.props;
-    const canPurchase =
-        auth.user.role === 'PURCHASING_STAFF' || auth.user.role === 'MANAGER';
+    const isPurchasingStaff = auth.user.role === 'PURCHASING_STAFF';
     const canManage = auth.user.role === 'MANAGER';
 
     const urlTab = useMemo(() => {
@@ -100,19 +99,26 @@ export default function PurchasingPage() {
         return new URLSearchParams(search).get('tab') ?? '';
     }, [page.url]);
 
-    const [activeTab, setActiveTab] = useState<PurchasingTab>(() => {
-        if (urlTab === 'purchases') return 'purchases';
-        if (urlTab === 'suppliers') return 'suppliers';
-        if (urlTab === 'plans') return 'approvals';
-        return 'plan';
-    });
+    const resolveTab = useCallback(
+        (tab: string): PurchasingTab => {
+            if (isPurchasingStaff) {
+                if (tab === 'purchases') return 'purchases';
+                if (tab === 'suppliers') return 'suppliers';
+                return 'approvals';
+            }
+            if (tab === 'plans') return 'approvals';
+            return 'plan';
+        },
+        [isPurchasingStaff],
+    );
+
+    const [activeTab, setActiveTab] = useState<PurchasingTab>(() =>
+        resolveTab(urlTab),
+    );
 
     useEffect(() => {
-        if (urlTab === 'purchases') setActiveTab('purchases');
-        else if (urlTab === 'suppliers') setActiveTab('suppliers');
-        else if (urlTab === 'plans') setActiveTab('approvals');
-        else setActiveTab('plan');
-    }, [urlTab]);
+        setActiveTab(resolveTab(urlTab));
+    }, [urlTab, resolveTab]);
 
     const [periodMode, setPeriodMode] = useState<'mingguan' | 'bulanan'>(
         'mingguan',
@@ -167,7 +173,9 @@ export default function PurchasingPage() {
                 scheduleResponse,
                 purchaseResponse,
             ] = await Promise.all([
-                frsApi<PageData<Supplier>>('/api/suppliers'),
+                isPurchasingStaff
+                    ? frsApi<PageData<Supplier>>('/api/suppliers')
+                    : Promise.resolve<PageData<Supplier>>({ data: [] }),
                 frsApi<PageData<Ingredient>>('/api/ingredients'),
                 frsApi<PageData<Recommendation>>('/api/recommendations'),
                 frsApi<PageData<Plan>>('/api/purchase-plans'),
@@ -210,7 +218,14 @@ export default function PurchasingPage() {
         } catch (reason) {
             setError(errorMessage(reason));
         }
-    }, [ingredientId, planId, recIngredientId, recScheduleId, supplierId]);
+    }, [
+        ingredientId,
+        isPurchasingStaff,
+        planId,
+        recIngredientId,
+        recScheduleId,
+        supplierId,
+    ]);
 
     useEffect(() => {
         void load();
@@ -457,7 +472,7 @@ export default function PurchasingPage() {
                                 <Calendar className="size-3.5 text-[#1f5a37]" />
                                 {dateRangeLabel}
                             </div>
-                            {canPurchase && (
+                            {canManage && (
                                 <Button
                                     type="button"
                                     onClick={() => {
@@ -476,28 +491,37 @@ export default function PurchasingPage() {
 
                 {/* Sub-navigation Tabs */}
                 <div className="flex flex-wrap gap-2">
-                    {[
-                        {
-                            id: 'plan' as const,
-                            label: `Rekomendasi (${recommendations.length})`,
-                            icon: ClipboardCheck,
-                        },
-                        {
-                            id: 'approvals' as const,
-                            label: `Daftar Plan (${pendingPlansCount} menunggu)`,
-                            icon: Check,
-                        },
-                        {
-                            id: 'purchases' as const,
-                            label: `Pembelian (${purchases.length})`,
-                            icon: ShoppingCart,
-                        },
-                        {
-                            id: 'suppliers' as const,
-                            label: `Supplier & Jadwal (${suppliers.length})`,
-                            icon: Truck,
-                        },
-                    ].map(({ id, label, icon: Icon }) => (
+                    {(canManage
+                        ? [
+                              {
+                                  id: 'plan' as const,
+                                  label: `Rekomendasi (${recommendations.length})`,
+                                  icon: ClipboardCheck,
+                              },
+                              {
+                                  id: 'approvals' as const,
+                                  label: `Daftar Plan (${pendingPlansCount} menunggu)`,
+                                  icon: Check,
+                              },
+                          ]
+                        : [
+                              {
+                                  id: 'approvals' as const,
+                                  label: `Rencana Disetujui (${plans.length})`,
+                                  icon: Check,
+                              },
+                              {
+                                  id: 'purchases' as const,
+                                  label: `Purchase Order (${purchases.length})`,
+                                  icon: ShoppingCart,
+                              },
+                              {
+                                  id: 'suppliers' as const,
+                                  label: `Manajemen Supplier (${suppliers.length})`,
+                                  icon: Truck,
+                              },
+                          ]
+                    ).map(({ id, label, icon: Icon }) => (
                         <button
                             key={id}
                             type="button"
@@ -520,9 +544,9 @@ export default function PurchasingPage() {
                 {/* ====================================================== */}
                 {/* TAB 1: PURCHASE PLAN TABLE (Exact Reference Panel 5)   */}
                 {/* ====================================================== */}
-                {activeTab === 'plan' && (
+                {activeTab === 'plan' && canManage && (
                     <div className="space-y-5">
-                        {showCreateRec && canPurchase && (
+                        {showCreateRec && canManage && (
                             <form
                                 onSubmit={createRecommendation}
                                 className="frs-panel p-5"
@@ -878,7 +902,7 @@ export default function PurchasingPage() {
                                             )}
                                         </strong>
                                     </span>
-                                    {canPurchase && (
+                                    {canManage && (
                                         <Button
                                             type="button"
                                             disabled={
@@ -1042,7 +1066,7 @@ export default function PurchasingPage() {
                                     <EmptyState
                                         title="Belum ada transaksi pembelian tercatat"
                                         description={
-                                            canPurchase
+                                            isPurchasingStaff
                                                 ? 'Catat pembelian aktual ke supplier menggunakan formulir di samping setelah purchase plan disetujui Manager.'
                                                 : 'Riwayat transaksi pembelian akan muncul di sini setelah Purchasing Staff mencatat pembelian aktual.'
                                         }
@@ -1051,7 +1075,7 @@ export default function PurchasingPage() {
                             </div>
                         </div>
 
-                        {canPurchase && (
+                        {isPurchasingStaff && (
                             <form
                                 onSubmit={createPurchase}
                                 className="frs-panel h-fit space-y-4 p-5"
@@ -1179,7 +1203,7 @@ export default function PurchasingPage() {
                 {/* ====================================================== */}
                 {/* TAB 4: SUPPLIER & JADWAL SIKLUS                        */}
                 {/* ====================================================== */}
-                {activeTab === 'suppliers' && (
+                {activeTab === 'suppliers' && isPurchasingStaff && (
                     <section className="grid gap-5 xl:grid-cols-2">
                         <div className="frs-panel p-5">
                             <div className="mb-4 flex items-center gap-2.5">
@@ -1196,7 +1220,7 @@ export default function PurchasingPage() {
                                 </div>
                             </div>
 
-                            {canPurchase && (
+                            {isPurchasingStaff && (
                                 <form
                                     onSubmit={createSupplier}
                                     className="grid gap-3 border-b border-[#edf1ec] pb-5 sm:grid-cols-2"

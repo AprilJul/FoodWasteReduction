@@ -9,8 +9,10 @@ use Illuminate\Support\Facades\DB;
 
 class MenuController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::KASIR), 403);
+
         return response()->json(DB::table('menus')->orderBy('nama_menu')->paginate(20));
     }
 
@@ -51,8 +53,9 @@ class MenuController extends Controller
         return response()->json(status: 204);
     }
 
-    public function recipes(string $menuId): JsonResponse
+    public function recipes(Request $request, string $menuId): JsonResponse
     {
+        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::KITCHEN_STAFF), 403);
         abort_unless(DB::table('menus')->where('menu_id', $menuId)->exists(), 404);
 
         return response()->json(DB::table('recipe_details')->join('ingredients', 'ingredients.ingredient_id', '=', 'recipe_details.ingredient_id')
@@ -73,8 +76,9 @@ class MenuController extends Controller
         return response()->json(DB::table('recipe_details')->where('recipe_detail_id', $data['recipe_detail_id'])->first(), 201);
     }
 
-    public function isActive(string $menuId): JsonResponse
+    public function isActive(Request $request, string $menuId): JsonResponse
     {
+        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::KASIR), 403);
         $menu = DB::table('menus')->where('menu_id', $menuId)->firstOrFail();
 
         return response()->json(['menu_id' => $menuId, 'active' => (bool) $menu->status_aktif]);

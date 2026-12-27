@@ -12,7 +12,7 @@ class PurchaseRecommendationController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::PURCHASING_STAFF), 403);
+        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
         $data = $request->validate([
             'recommendation_id' => ['required', 'string', 'size:16', 'regex:/^PRC\d{13}$/', 'unique:purchase_recommendations,recommendation_id'],
             'ingredient_id' => ['required', 'exists:ingredients,ingredient_id'],
@@ -59,7 +59,7 @@ class PurchaseRecommendationController extends Controller
 
     public function relativeDifference(Request $request, string $recommendationId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::PURCHASING_STAFF), 403);
+        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
         $item = DB::table('purchase_recommendations')->where('recommendation_id', $recommendationId)->firstOrFail();
         $recommended = (float) $item->jumlah_disarankan;
         $approved = $item->jumlah_disetujui === null ? null : (float) $item->jumlah_disetujui;

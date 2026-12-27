@@ -9,8 +9,10 @@ use Illuminate\Support\Facades\DB;
 
 class IngredientController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+
         return response()->json(DB::table('ingredients')->orderBy('nama_bahan')->paginate(20));
     }
 
@@ -58,7 +60,7 @@ class IngredientController extends Controller
 
     public function reduceFefo(Request $request, string $ingredientId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF), 403);
         $data = $request->validate(['jumlah' => ['required', 'numeric', 'gt:0']]);
         $result = DB::transaction(function () use ($ingredientId, $data) {
             $remaining = (float) $data['jumlah'];
