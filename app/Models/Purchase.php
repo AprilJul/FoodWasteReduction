@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\PurchasePlanStatus;
+use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property string $purchase_id
@@ -86,5 +89,37 @@ class Purchase extends Model
     public function getDaftarDetail(): Collection
     {
         return $this->daftarDetail()->with('ingredient')->get();
+    }
+
+    /** @param array<string, mixed> $attributes
+     *  @param array<int, array<string, mixed>> $details
+     */
+    public static function catatPembelian(array $attributes, array $details, User $pencatat): self
+    {
+        return DB::transaction(function () use ($attributes, $details, $pencatat): self {
+            /** @var PurchasePlan $plan */
+            $plan = PurchasePlan::query()->whereKey($attributes['purchase_plan_id'])->lockForUpdate()->firstOrFail();
+            if ($plan->status !== PurchasePlanStatus::DISETUJUI) {
+                throw new DomainException('Pembelian hanya dapat dicatat dari purchase plan yang disetujui.');
+            }
+
+            $purchase = self::query()->create([
+                'purchase_id' => $attributes['purchase_id'],
+                'supplier_id' => $attributes['supplier_id'],
+                'purchase_plan_id' => $plan->id,
+                'tanggal_pembelian' => $attributes['tanggal_pembelian'],
+                'harga_total' => 0,
+                'recorded_by' => $pencatat->id,
+            ]);
+
+            foreach ($details as $line) {
+                $purchase->tambahDetail(new PurchaseDetail($line));
+            }
+
+            $purchase->harga_total = number_format($purchase->hitungTotal(), 2, '.', '');
+            $purchase->save();
+
+            return $purchase;
+        });
     }
 }

@@ -238,3 +238,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 
 - Extracted dashboard metric queries and dashboard data preparation from `DashboardController` into `DashboardMetricsService` (Issue #7). The controller now delegates data assembly and renders the Inertia page.
 - Applied Pint's required end-of-file formatting to both dashboard refactor PHP files after CI reported the style issue.
+
+## [0.10.2] - 2026-12-29
+
+### Changed
+
+- Delegated purchase recommendation creation and approval updates, purchase plan creation and state transitions, revision evaluation, and purchase recording to the `PurchaseRecommendation`, `PurchasePlan`, and `Purchase` domain models (Issue #5). Controllers retain request validation, role authorization, and response formatting.

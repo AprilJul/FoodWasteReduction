@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\PurchaseRecommendation;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,13 +23,13 @@ class PurchaseRecommendationController extends Controller
             'safety_stock' => ['required', 'numeric', 'min:0'], 'stok_layak_pakai' => ['required', 'numeric', 'min:0'],
             'jumlah_disarankan' => ['required', 'numeric', 'min:0'],
         ]);
-        abort_unless(DB::table('purchase_schedules')->where('schedule_id', $data['schedule_id'])->where('aktif', true)->exists(), 422, 'Jadwal pembelian tidak aktif.');
-        $targetStock = (float) $data['kebutuhan_siklus'] + (float) $data['safety_stock'];
-        DB::table('purchase_recommendations')->insert($data + [
-            'target_stock' => $targetStock, 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        try {
+            $recommendation = PurchaseRecommendation::buatRekomendasi($data);
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['schedule_id' => $exception->getMessage()]);
+        }
 
-        return response()->json(DB::table('purchase_recommendations')->where('recommendation_id', $data['recommendation_id'])->first(), 201);
+        return response()->json(DB::table('purchase_recommendations')->where('recommendation_id', $recommendation->recommendation_id)->first(), 201);
     }
 
     public function index(Request $request): JsonResponse
@@ -45,15 +46,12 @@ class PurchaseRecommendationController extends Controller
     {
         $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['jumlah_disetujui' => ['required', 'numeric', 'min:0']]);
-        $recommendation = DB::table('purchase_recommendations')->where('recommendation_id', $recommendationId)->firstOrFail();
-        $plan = $recommendation->purchase_plan_id
-            ? DB::table('purchase_plans')->where('id', $recommendation->purchase_plan_id)->first()
-            : null;
-        if (! $plan || $plan->status !== 'MENUNGGU') {
-            throw ValidationException::withMessages(['status' => 'Jumlah hanya dapat diubah selama purchase plan menunggu persetujuan.']);
+        $recommendation = PurchaseRecommendation::query()->findOrFail($recommendationId);
+        try {
+            $recommendation->ubahJumlahDisetujui((float) $data['jumlah_disetujui']);
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['status' => $exception->getMessage()]);
         }
-        DB::table('purchase_recommendations')->where('recommendation_id', $recommendationId)
-            ->update(['jumlah_disetujui' => $data['jumlah_disetujui'], 'updated_at' => now()]);
 
         return response()->json(DB::table('purchase_recommendations')->where('recommendation_id', $recommendationId)->first());
     }

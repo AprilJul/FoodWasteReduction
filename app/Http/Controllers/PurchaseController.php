@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\Purchase;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PurchaseController extends Controller
 {
@@ -30,28 +34,17 @@ class PurchaseController extends Controller
             'details.*.jumlah' => ['required', 'numeric', 'gt:0'], 'details.*.harga_satuan' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $purchase = DB::transaction(function () use ($data, $request) {
-            $plan = DB::table('purchase_plans')->where('id', $data['purchase_plan_id'])->lockForUpdate()->firstOrFail();
-            abort_unless($plan->status === 'DISETUJUI', 422, 'Pembelian hanya dapat dicatat dari purchase plan yang disetujui.');
-            $total = 0.0;
-            foreach ($data['details'] as $line) {
-                $total += (float) ($line['harga_satuan'] ?? 0) * (float) $line['jumlah'];
-            }
-            DB::table('purchases')->insert([
-                'purchase_id' => $data['purchase_id'], 'supplier_id' => $data['supplier_id'],
-                'purchase_plan_id' => $data['purchase_plan_id'] ?? null, 'tanggal_pembelian' => $data['tanggal_pembelian'],
-                'harga_total' => $total, 'recorded_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            foreach ($data['details'] as $line) {
-                DB::table('purchase_details')->insert($line + [
-                    'purchase_id' => $data['purchase_id'], 'created_at' => now(), 'updated_at' => now(),
-                ]);
-            }
+        try {
+            $purchase = Purchase::catatPembelian(
+                Arr::except($data, 'details'),
+                $data['details'],
+                $request->user(),
+            );
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['purchase_plan_id' => $exception->getMessage()]);
+        }
 
-            return DB::table('purchases')->where('purchase_id', $data['purchase_id'])->first();
-        });
-
-        return response()->json($purchase, 201);
+        return response()->json(DB::table('purchases')->where('purchase_id', $purchase->purchase_id)->first(), 201);
     }
 
     public function show(Request $request, string $purchaseId): JsonResponse
