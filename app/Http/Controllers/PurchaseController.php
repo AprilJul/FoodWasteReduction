@@ -11,7 +11,7 @@ class PurchaseController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF, Role::MANAGER);
 
         return response()->json(DB::table('purchases')->join('suppliers', 'suppliers.supplier_id', '=', 'purchases.supplier_id')
             ->orderByDesc('tanggal_pembelian')->paginate(20, ['purchases.*', 'suppliers.nama_supplier']));
@@ -19,7 +19,7 @@ class PurchaseController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF);
         $data = $request->validate([
             'purchase_id' => ['required', 'string', 'size:16', 'regex:/^PUR\d{13}$/', 'unique:purchases,purchase_id'],
             'supplier_id' => ['required', 'exists:suppliers,supplier_id'], 'purchase_plan_id' => ['required', 'exists:purchase_plans,id'],
@@ -56,7 +56,7 @@ class PurchaseController extends Controller
 
     public function show(Request $request, string $purchaseId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF, Role::MANAGER);
         $purchase = DB::table('purchases')->where('purchase_id', $purchaseId)->firstOrFail();
         $purchase->details = DB::table('purchase_details')->join('ingredients', 'ingredients.ingredient_id', '=', 'purchase_details.ingredient_id')
             ->where('purchase_id', $purchaseId)->get(['purchase_details.*', 'ingredients.nama_bahan', 'ingredients.satuan']);
@@ -66,7 +66,7 @@ class PurchaseController extends Controller
 
     public function total(Request $request, string $purchaseId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF, Role::MANAGER);
         $purchase = DB::table('purchases')->where('purchase_id', $purchaseId)->firstOrFail();
         $total = DB::table('purchase_details')->where('purchase_id', $purchaseId)
             ->selectRaw('SUM(jumlah * COALESCE(harga_satuan, 0)) as total')->value('total');

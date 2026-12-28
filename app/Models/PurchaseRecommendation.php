@@ -100,6 +100,19 @@ class PurchaseRecommendation extends Model
         return abs($approved - $recommended) / $recommended * 100.0;
     }
 
+    public static function calculateRelativeDifference(float $recommended, ?float $approved): ?float
+    {
+        if ($approved === null) {
+            return null;
+        }
+
+        if ($recommended == 0.0) {
+            return $approved == 0.0 ? 0.0 : null;
+        }
+
+        return abs($approved - $recommended) / $recommended * 100.0;
+    }
+
     public function getJumlahDisarankan(): float
     {
         return (float) $this->jumlah_disarankan;

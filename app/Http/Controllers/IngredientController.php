@@ -11,14 +11,14 @@ class IngredientController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::PURCHASING_STAFF, Role::MANAGER);
 
         return response()->json(DB::table('ingredients')->orderBy('nama_bahan')->paginate(20));
     }
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'ingredient_id' => ['required', 'string', 'size:6', 'regex:/^ING\d{3}$/', 'unique:ingredients,ingredient_id'],
             'nama_bahan' => ['required', 'string', 'max:100'], 'satuan' => ['required', 'string', 'max:30'],
@@ -32,7 +32,7 @@ class IngredientController extends Controller
 
     public function update(Request $request, string $ingredientId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'nama_bahan' => ['sometimes', 'required', 'string', 'max:100'], 'satuan' => ['sometimes', 'required', 'string', 'max:30'],
             'umur_simpan_hari' => ['sometimes', 'required', 'integer', 'min:1'], 'faktor_susut' => ['sometimes', 'required', 'numeric', 'min:0'],
@@ -48,7 +48,7 @@ class IngredientController extends Controller
 
     public function usableStock(Request $request, string $ingredientId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::PURCHASING_STAFF, Role::MANAGER);
         $date = $request->date('tanggal_acuan')?->toDateString() ?? today()->toDateString();
         $ingredient = DB::table('ingredients')->where('ingredient_id', $ingredientId)->firstOrFail();
         $batches = DB::table('inventory_batches')->where('ingredient_id', $ingredientId)
@@ -60,7 +60,7 @@ class IngredientController extends Controller
 
     public function reduceFefo(Request $request, string $ingredientId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF);
         $data = $request->validate(['jumlah' => ['required', 'numeric', 'gt:0']]);
         $result = DB::transaction(function () use ($ingredientId, $data) {
             $remaining = (float) $data['jumlah'];

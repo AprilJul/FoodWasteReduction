@@ -12,14 +12,14 @@ class OrderController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KASIR) || $request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::KASIR, Role::KITCHEN_STAFF, Role::MANAGER);
 
         return response()->json(DB::table('orders')->orderByDesc('tanggal_waktu')->paginate(20));
     }
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KASIR), 403);
+        $this->authorizeRoles($request, Role::KASIR);
         $data = $request->validate([
             'order_id' => ['required', 'string', 'size:16', 'unique:orders,order_id', 'regex:/^ORD\d{13}$/'],
             'tanggal_waktu' => ['required', 'date'],
@@ -58,7 +58,7 @@ class OrderController extends Controller
 
     public function show(Request $request, string $orderId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KASIR) || $request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::KASIR, Role::KITCHEN_STAFF, Role::MANAGER);
         $order = DB::table('orders')->where('order_id', $orderId)->firstOrFail();
         $order->details = DB::table('order_details')->join('menus', 'menus.menu_id', '=', 'order_details.menu_id')
             ->where('order_id', $orderId)->get(['order_details.*', 'menus.nama_menu']);
@@ -68,7 +68,7 @@ class OrderController extends Controller
 
     public function availability(Request $request, string $orderId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KASIR) || $request->user()->hasRole(Role::KITCHEN_STAFF), 403);
+        $this->authorizeRoles($request, Role::KASIR, Role::KITCHEN_STAFF);
         $order = DB::table('orders')->where('order_id', $orderId)->firstOrFail();
         $required = $this->requiredIngredients($orderId);
         if ($required === []) {
@@ -92,7 +92,7 @@ class OrderController extends Controller
 
     public function process(Request $request, string $orderId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF);
         $result = DB::transaction(function () use ($orderId) {
             $order = DB::table('orders')->where('order_id', $orderId)->lockForUpdate()->firstOrFail();
             if ($order->status_pesanan !== 'MENUNGGU') {
@@ -134,7 +134,7 @@ class OrderController extends Controller
 
     public function complete(Request $request, string $orderId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF);
         $updated = DB::table('orders')->where('order_id', $orderId)->where('status_pesanan', 'DIPROSES')
             ->update(['status_pesanan' => 'SELESAI', 'updated_at' => now()]);
         abort_unless($updated > 0, 422, 'Hanya pesanan yang sedang diproses yang dapat diselesaikan.');
@@ -144,7 +144,7 @@ class OrderController extends Controller
 
     public function cancel(Request $request, string $orderId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KASIR), 403);
+        $this->authorizeRoles($request, Role::KASIR);
         $updated = DB::table('orders')->where('order_id', $orderId)->where('status_pesanan', 'MENUNGGU')
             ->update(['status_pesanan' => 'BATAL', 'updated_at' => now()]);
         abort_unless($updated > 0, 422, 'Pesanan hanya dapat dibatalkan sebelum bahan dikeluarkan dari stok.');

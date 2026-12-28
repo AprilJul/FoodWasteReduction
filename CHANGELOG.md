@@ -205,3 +205,15 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 
 - Fixed Security Popup (`Verifikasi Identitas`) redirecting to `/dashboard` instead of `/settings/security` after first-time password confirmation by recording the current page's intended URL in `SecurityController::edit()` when unconfirmed and customizing Fortify's `PasswordConfirmedResponse` in `App\Providers\FortifyServiceProvider` to restore `url.intended` (with safe same-host `Referer` fallback before falling back to Fortify's default redirect).
 - Added regression tests in `tests/Feature/Settings/SecurityTest.php` verifying first-time confirmation redirect to `/settings/security`, wrong-password handling, valid session persistence without re-prompting, and intended URL preservation for other pages.
+
+## [0.9.0] - 2026-12-28
+
+### Changed
+
+- Refactored `app/Http/Controllers/Controller.php` (`abstract class Controller`) to provide `protected function authorizeRoles(Request $request, Role ...$roles): void` and added `User::hasAnyRole(Role|string ...$roles): bool` in `app/Models/User.php`, eliminating repetitive role-check boilerplate across 13 controllers and `EnsureUserHasRole` middleware without altering authorization behavior.
+- Extracted `PurchaseRecommendation::calculateRelativeDifference()` in `app/Models/PurchaseRecommendation.php` to deduplicate relative-difference calculations shared by `PurchasePlanController::withoutMajorRevision()` and `PurchaseRecommendationController::relativeDifference()`.
+- Extracted `PurchaseScheduleController::CYCLE_LENGTH_DAYS` private constant to eliminate duplicated schedule-to-cycle-length mappings in `store()` and `update()`.
+
+### Removed
+
+- Removed unused dead code `app/Http/Requests/Settings/TwoFactorAuthenticationRequest.php` left over from the earlier 2FA removal.
