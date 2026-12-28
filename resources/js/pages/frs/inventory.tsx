@@ -70,13 +70,9 @@ const WASTE_REASONS = [
 export default function InventoryPage() {
     const page = usePage();
     const { auth } = page.props;
-    const isManager = auth.user.role === 'MANAGER';
-    const canRecordBatch = [
-        'KITCHEN_STAFF',
-        'PURCHASING_STAFF',
-        'MANAGER',
-    ].includes(auth.user.role ?? 'KASIR');
-    const canRecordWaste = auth.user.role === 'KITCHEN_STAFF' || isManager;
+    const isManager = false;
+    const canRecordBatch = auth.user.role === 'PURCHASING_STAFF';
+    const canRecordWaste = auth.user.role === 'KITCHEN_STAFF';
 
     const urlTab = useMemo(() => {
         const search = page.url.split('?')[1] ?? '';
@@ -101,6 +97,7 @@ export default function InventoryPage() {
     const [shelfLife, setShelfLife] = useState('7');
     const [shrink, setShrink] = useState('0');
 
+    const [newBatchId, setNewBatchId] = useState(() => newFrsId('IBT'));
     const [ingredientId, setIngredientId] = useState('');
     const [stock, setStock] = useState('');
     const [expiry, setExpiry] = useState('');
@@ -216,16 +213,17 @@ export default function InventoryPage() {
             await frsApi('/api/inventory-batches', {
                 method: 'POST',
                 body: JSON.stringify({
-                    batch_id: newFrsId('IBT'),
+                    batch_id: newBatchId.trim(),
                     ingredient_id: ingredientId,
                     jumlah_stok: Number(stock),
                     tanggal_masuk: today,
                     tanggal_kedaluwarsa: expiry,
                 }),
             });
+            setNewBatchId(newFrsId('IBT'));
             setStock('');
             setExpiry('');
-            setMessage('Batch persediaan masuk berhasil dicatat.');
+            setMessage('Penerimaan barang dan batch masuk berhasil dicatat.');
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -514,13 +512,28 @@ export default function InventoryPage() {
                                     </span>
                                     <div>
                                         <h2 className="text-base font-bold text-[#17241b]">
-                                            Catat Batch Masuk
+                                            Penerimaan Barang (Batch Masuk)
                                         </h2>
                                         <p className="text-xs text-[#647569]">
-                                            Stok dicatat per tanggal kedaluwarsa
+                                            Wajib menetapkan nomor batch dan
+                                            tanggal kadaluwarsa
                                         </p>
                                     </div>
                                 </div>
+
+                                <label className="frs-field-label">
+                                    Nomor Batch (Wajib)
+                                    <Input
+                                        required
+                                        pattern="^IBT\d{13}$"
+                                        title="Format: IBT diikuti 13 digit angka"
+                                        value={newBatchId}
+                                        onChange={(e) =>
+                                            setNewBatchId(e.target.value)
+                                        }
+                                        className="h-10 rounded-xl border-[#dce4da] font-mono text-xs"
+                                    />
+                                </label>
 
                                 <label className="frs-field-label">
                                     Bahan Baku
@@ -545,10 +558,10 @@ export default function InventoryPage() {
                                     </select>
                                 </label>
                                 <label className="frs-field-label">
-                                    Jumlah Stok
+                                    Jumlah Diterima (Wajib)
                                     <Input
                                         required
-                                        min="0"
+                                        min="0.01"
                                         step="0.01"
                                         type="number"
                                         placeholder="0,0"

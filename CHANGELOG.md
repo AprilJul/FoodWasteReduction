@@ -163,3 +163,45 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Restricted supported authentication methods to **Password** and **Passkey** only by disabling Fortify `twoFactorAuthentication` and `resetPasswords` in `config/fortify.php`, removing 2FA UI from `resources/js/pages/settings/security.tsx`, and cleaning `SecurityController` and `FortifyServiceProvider`.
 - Converted Profile → Security password verification from a separate redirect page into a centered modal dialog (`Verifikasi Identitas`) in `resources/js/pages/settings/security.tsx` with show/hide password toggle, inline validation errors, and Cancel/Verify actions.
 - Updated `resources/js/pages/auth/forgot-password.tsx` to implement the 3-step Manager-approved + email OTP recovery flow and updated `context-for-ai-agent/design.md` with the new authentication and security specifications.
+
+## [0.7.1] - 2026-12-27
+
+### Changed
+
+- Redesigned the landing page (`resources/js/pages/welcome.tsx`) following the editorial reference composition (3-column symmetric header, full-bleed display-typography hero centerpiece with single primary CTA, 2-column core capabilities split, 4-card asymmetric RBAC role showcase with featured Manager card, and 3-step numbered operational workflow) using FRS Light Mode design tokens and verified implemented capabilities without fabricated metrics or duplicate CTAs.
+- Updated `context-for-ai-agent/design.md` to document the new landing page structure.
+
+## [0.7.2] - 2026-12-27
+
+### Changed
+
+- Replaced the hero image in `resources/js/pages/welcome.tsx` with a transparent-background bowl cutout (`public/images/hero-bowl-transparent.png`), lifted and optically centered over the hero display typography with an object drop-shadow.
+- Unified all 4 role cards in Section 3 of `resources/js/pages/welcome.tsx` to share the Manager active state (`#1f5a37` bottom panel, soft `#ebf2e9` icon box, subtle elevation) on hover, focus-visible, and active states with smooth `200ms ease-in-out` transitions and zero layout shift.
+
+## [0.8.0] - 2026-12-27
+
+### Added
+
+- Added `App\Http\Middleware\EnsureUserHasRole` (registered as `role` middleware alias in `bootstrap/app.php`) and role path-authority helpers (`defaultDashboardRoute()`, `allowedPagePaths()`, `canAccessPath()`) in `App\Enums\Role` to enforce strict role-based page access with loop-safe redirection back to the previous allowed page or the user's role dashboard.
+- Added Inertia `flash` (`error`, `success`) shared props in `HandleInertiaRequests` and global flash notice rendering in `resources/js/layouts/app/app-sidebar-layout.tsx`.
+- Added `tests/Feature/RoleBasedUxAndRbacTest.php` covering page-level RBAC redirects, loop safety, strict backend API authorization across all four roles, Manager-to-Purchasing approval notifications, approved-plan PO enforcement, and mandatory batch/expiry validation on goods receipt.
+
+### Changed
+
+- Applied `role` middleware to all FRS Inertia page routes in `routes/web.php` (`menus`, `orders`, `inventory`, `purchasing`, `forecasts`) and tightened backend API authorization across `OrderController`, `InventoryBatchController`, `IngredientController`, `WasteRecordController`, `MenuController`, `MenuPredictionController`, `PurchasePlanController`, `PurchaseRecommendationController`, `PurchaseController`, `SupplierController`, and `SpecialDayController`.
+- Updated `PurchasePlanController::approve()` to notify all `PURCHASING_STAFF` users upon Manager approval, restricted Purchasing Staff plan queries to `DISETUJUI` plans, and required an approved `purchase_plan_id` when recording Purchase Orders.
+- Specialized sidebar navigation (`resources/js/components/app-sidebar.tsx`) and operational page views (`orders.tsx`, `inventory.tsx`, `purchasing.tsx`) for Manager, Kitchen Staff, Purchasing Staff, and Kasir, including mandatory Batch Number and Expiry Date inputs in Purchasing Staff's Goods Receiving form.
+- Updated `context-for-ai-agent/design.md` Section 3.3 with the updated role-based navigation and authority map.
+
+## [0.8.1] - 2026-12-27
+
+### Changed
+
+- Added optional `showCloseButton` prop (default `true`) to `DialogContent` in `resources/js/components/ui/dialog.tsx` and hid the top-right close (`×`) button on the `Verifikasi Identitas` modal in `resources/js/pages/settings/security.tsx` since a dedicated `Batal` button is already provided.
+
+## [0.8.2] - 2026-12-27
+
+### Fixed
+
+- Fixed Security Popup (`Verifikasi Identitas`) redirecting to `/dashboard` instead of `/settings/security` after first-time password confirmation by recording the current page's intended URL in `SecurityController::edit()` when unconfirmed and customizing Fortify's `PasswordConfirmedResponse` in `App\Providers\FortifyServiceProvider` to restore `url.intended` (with safe same-host `Referer` fallback before falling back to Fortify's default redirect).
+- Added regression tests in `tests/Feature/Settings/SecurityTest.php` verifying first-time confirmation redirect to `/settings/security`, wrong-password handling, valid session persistence without re-prompting, and intended URL preservation for other pages.

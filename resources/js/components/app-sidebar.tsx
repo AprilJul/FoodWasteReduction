@@ -1,11 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    Bell,
-    BookOpen,
     Boxes,
     CalendarClock,
     ClipboardList,
-    Database,
     FileBarChart2,
     LayoutGrid,
     PackageCheck,
@@ -15,7 +12,6 @@ import {
     Trash2,
     TrendingUp,
     Truck,
-    Utensils,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -41,46 +37,35 @@ export function AppSidebar() {
     const mainNavItems: NavItem[] =
         role === 'KASIR'
             ? [
-                  { title: 'Kasir (POS)', href: '/orders', icon: Store },
+                  { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
                   {
-                      title: 'Riwayat Transaksi',
+                      title: 'Input Pesanan (POS)',
+                      href: '/orders',
+                      icon: Store,
+                  },
+                  {
+                      title: 'Daftar & Pembatalan',
                       href: '/orders?tab=history',
                       icon: ReceiptText,
-                  },
-                  { title: 'Menu', href: '/menus', icon: BookOpen },
-                  {
-                      title: 'Laporan Penjualan',
-                      href: dashboard(),
-                      icon: FileBarChart2,
                   },
               ]
             : role === 'KITCHEN_STAFF'
               ? [
                     { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
                     {
-                        title: 'Inventori Bahan',
-                        href: '/inventory',
-                        icon: Boxes,
-                    },
-                    {
-                        title: 'Resep & Menu',
-                        href: '/menus',
-                        icon: Utensils,
-                    },
-                    {
-                        title: 'Pencatatan Waste',
-                        href: '/inventory?tab=waste',
-                        icon: Trash2,
-                    },
-                    {
-                        title: 'Jadwal Produksi',
+                        title: 'Manajemen Pesanan',
                         href: '/orders',
                         icon: CalendarClock,
                     },
                     {
-                        title: 'Notifikasi',
-                        href: '/dashboard?tab=notifications',
-                        icon: Bell,
+                        title: 'Stok & Kadaluwarsa',
+                        href: '/inventory',
+                        icon: Boxes,
+                    },
+                    {
+                        title: 'Lapor Bahan Rusak',
+                        href: '/inventory?tab=waste',
+                        icon: Trash2,
                     },
                 ]
               : role === 'PURCHASING_STAFF'
@@ -91,36 +76,24 @@ export function AppSidebar() {
                           icon: LayoutGrid,
                       },
                       {
-                          title: 'Purchase Plan',
-                          href: '/purchasing',
+                          title: 'Rencana Disetujui',
+                          href: '/purchasing?tab=plans',
                           icon: ClipboardList,
                       },
                       {
-                          title: 'Pembelian',
+                          title: 'Purchase Order',
                           href: '/purchasing?tab=purchases',
                           icon: ShoppingCart,
                       },
                       {
-                          title: 'Supplier',
-                          href: '/purchasing?tab=suppliers',
-                          icon: Truck,
-                      },
-                      {
-                          title: 'Inventori',
+                          title: 'Penerimaan Barang',
                           href: '/inventory',
                           icon: PackageCheck,
                       },
                       {
-                          title: 'Laporan',
-                          href: '/forecasts',
-                          icon: FileBarChart2,
-                          children: [
-                              { title: 'Prediksi Menu', href: '/forecasts' },
-                              {
-                                  title: 'Status Purchase Plan',
-                                  href: '/purchasing?tab=plans',
-                              },
-                          ],
+                          title: 'Manajemen Supplier',
+                          href: '/purchasing?tab=suppliers',
+                          icon: Truck,
                       },
                   ]
                 : [
@@ -130,47 +103,19 @@ export function AppSidebar() {
                           icon: LayoutGrid,
                       },
                       {
+                          title: 'Laporan',
+                          href: '/dashboard?tab=reports',
+                          icon: FileBarChart2,
+                      },
+                      {
                           title: 'Prediksi Menu',
                           href: '/forecasts',
                           icon: TrendingUp,
                       },
                       {
-                          title: 'Purchase Plan',
+                          title: 'Rencana Pembelian',
                           href: '/purchasing',
-                          icon: ShoppingCart,
-                      },
-                      {
-                          title: 'Laporan',
-                          href: '/orders',
-                          icon: FileBarChart2,
-                          children: [
-                              { title: 'Penjualan & POS', href: '/orders' },
-                              {
-                                  title: 'Riwayat Transaksi',
-                                  href: '/orders?tab=history',
-                              },
-                              {
-                                  title: 'Food Waste',
-                                  href: '/inventory?tab=waste',
-                              },
-                          ],
-                      },
-                      {
-                          title: 'Master Data',
-                          href: '/menus',
-                          icon: Database,
-                          children: [
-                              { title: 'Menu & Resep', href: '/menus' },
-                              { title: 'Inventori Bahan', href: '/inventory' },
-                              {
-                                  title: 'Supplier & Jadwal',
-                                  href: '/purchasing?tab=suppliers',
-                              },
-                              {
-                                  title: 'Pengguna & Role',
-                                  href: '/dashboard?tab=users',
-                              },
-                          ],
+                          icon: ClipboardList,
                       },
                   ];
 

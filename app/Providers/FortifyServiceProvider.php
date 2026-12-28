@@ -5,12 +5,14 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\PasswordConfirmedResponse;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -31,6 +33,41 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
+        $this->configureResponses();
+    }
+
+    /**
+     * Configure Fortify responses.
+     */
+    private function configureResponses(): void
+    {
+        $this->app->singleton(PasswordConfirmedResponse::class, fn () => new class implements PasswordConfirmedResponse
+        {
+            public function toResponse($request)
+            {
+                if ($request->wantsJson()) {
+                    return new JsonResponse('', 201);
+                }
+
+                $intended = $request->session()->pull('url.intended');
+                if (is_string($intended) && $intended !== '') {
+                    return redirect()->to($intended);
+                }
+
+                $referer = (string) $request->headers->get('referer', '');
+                if ($referer !== '') {
+                    $parsed = parse_url($referer);
+                    $refererPath = '/'.trim((string) ($parsed['path'] ?? ''), '/');
+                    $sameHost = ! isset($parsed['host']) || strcasecmp($parsed['host'], $request->getHost()) === 0;
+
+                    if ($sameHost && $refererPath !== '/user/confirm-password' && $refererPath !== '/') {
+                        return redirect()->to($referer);
+                    }
+                }
+
+                return redirect()->to(Fortify::redirects('password-confirmation'));
+            }
+        });
     }
 
     /**

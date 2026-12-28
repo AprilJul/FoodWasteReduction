@@ -1,6 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
-    ArrowDown,
     ArrowRight,
     BarChart3,
     Boxes,
@@ -11,339 +10,345 @@ import {
     Store,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
-import { Button } from '@/components/ui/button';
 import { dashboard, login, register } from '@/routes';
+
+const coreCapabilities = [
+    {
+        title: 'PREDIKSI PERMINTAAN',
+        description:
+            'Proyeksi porsi menu harian berbasis data historis penjualan 56 hari, pengecualian hari khusus, dan dukungan Gemini AI dengan evaluasi MAPE.',
+    },
+    {
+        title: 'KONTROL STOK FEFO',
+        description:
+            'Pencatatan bahan baku per batch lengkap dengan tanggal kedaluwarsa dan pengurangan otomatis berbasis First Expired, First Out.',
+    },
+    {
+        title: 'PERENCANAAN PEMBELIAN',
+        description:
+            'Rekomendasi pembelian bahan baku terstruktur berdasarkan kebutuhan resep menu lengkap dengan alur persetujuan Manager.',
+    },
+    {
+        title: 'PENCATATAN FOOD WASTE',
+        description:
+            'Pelacakan bahan rusak atau kedaluwarsa per batch untuk memantau rasio limbah pangan dan efisiensi penggunaan bahan baku.',
+    },
+];
+
+const roleCards = [
+    {
+        icon: Store,
+        tag: 'POS & Transaksi',
+        role: 'KASIR',
+        description:
+            'Input pesanan pelanggan dengan validasi ketersediaan stok bahan baku sebelum checkout.',
+    },
+    {
+        icon: LineChart,
+        tag: 'Kontrol Penuh',
+        role: 'MANAGER',
+        description:
+            'Pantau KPI operasional, jalankan prediksi menu, setujui rencana pembelian, dan kelola peran serta pemulihan akun.',
+    },
+    {
+        icon: ChefHat,
+        tag: 'Dapur & Batch',
+        role: 'KITCHEN STAFF',
+        description:
+            'Proses antrean pesanan, pantau batch mendekati kedaluwarsa, dan catat food waste harian.',
+    },
+    {
+        icon: ClipboardList,
+        tag: 'Pengadaan',
+        role: 'PURCHASING STAFF',
+        description:
+            'Kelola supplier, susun jadwal pembelian, ajukan purchase plan, dan catat penerimaan stok masuk.',
+    },
+];
+
+const workflowSteps = [
+    {
+        step: '1',
+        title: 'PREDIKSI & RENCANA BELI',
+        description:
+            'Manager menjalankan prediksi permintaan menu, sistem mengonversi kebutuhan bahan baku, lalu Purchasing Staff mengajukan rencana pembelian untuk disetujui.',
+        icon: BarChart3,
+    },
+    {
+        step: '2',
+        title: 'STOK FEFO & TRANSAKSI POS',
+        description:
+            'Bahan baku masuk dicatat per batch kedaluwarsa. Setiap pesanan dari Kasir diproses dapur dengan pengurangan stok otomatis mengikuti urutan FEFO.',
+        icon: Boxes,
+    },
+    {
+        step: '3',
+        title: 'EVALUASI WASTE & EFISIENSI',
+        description:
+            'Bahan yang rusak atau melewati batas simpan dicatat oleh Kitchen Staff agar Manager dapat mengevaluasi akurasi prediksi dan menekan limbah berikutnya.',
+        icon: Leaf,
+    },
+];
 
 export default function Welcome() {
     const { auth } = usePage().props;
-
-    const featureHighlights = [
-        {
-            icon: BarChart3,
-            title: 'Prediksi Menu',
-            subtitle: 'Berbasis Machine Learning',
-        },
-        {
-            icon: Boxes,
-            title: 'Manajemen Inventori',
-            subtitle: 'dan Bahan Baku',
-        },
-        {
-            icon: Leaf,
-            title: 'Monitoring Food Waste',
-            subtitle: 'dan Laporan',
-        },
-    ];
-
-    const roleWorkflows = [
-        {
-            icon: Store,
-            role: 'Kasir (POS)',
-            desc: 'Input pesanan pelanggan dengan katalog menu visual, keranjang instan, dan perhitungan transaksi cepat.',
-        },
-        {
-            icon: LineChart,
-            role: 'Manager',
-            desc: 'Pantau KPI penjualan, tren prediksi vs aktual, waste rate, efisiensi bahan baku, dan persetujuan purchase plan.',
-        },
-        {
-            icon: ClipboardList,
-            role: 'Purchasing Staff',
-            desc: 'Kelola rekomendasi pembelian berbasis prediksi menu, evaluasi stok, supplier, dan pengajuan rencana pembelian.',
-        },
-        {
-            icon: ChefHat,
-            role: 'Kitchen Staff',
-            desc: 'Kontrol stok bahan per batch FEFO, pantau bahan hampir kedaluwarsa, produksi pesanan, dan pencatatan food waste.',
-        },
-    ];
+    const isAuthenticated = Boolean(auth.user);
 
     return (
         <>
             <Head title="FRS — FoodWaste Reduction System" />
-            <div className="min-h-screen scroll-smooth bg-[#f6f8f4] text-[#17241b]">
-                {/* Header */}
-                <header className="sticky top-0 z-30 border-b border-[#e6ece4]/80 bg-[#f6f8f4]/90 backdrop-blur-md">
-                    <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-10">
-                        <Link href="/" className="shrink-0">
-                            <AppLogo />
-                        </Link>
 
-                        <nav className="hidden items-center gap-8 text-sm font-medium text-[#3b4b40] md:flex">
-                            <a
-                                href="#beranda"
-                                className="transition hover:text-[#1f5a37]"
-                            >
-                                Beranda
-                            </a>
+            <div className="min-h-screen scroll-smooth bg-white text-[#17241b]">
+                {/* Top Navigation — 3-column symmetric editorial header */}
+                <header className="sticky top-0 z-30 border-b border-[#e4eae2]/80 bg-[#f4f6f3]/90 backdrop-blur-md">
+                    <div className="mx-auto grid max-w-7xl grid-cols-2 items-center px-5 py-3.5 md:grid-cols-3 lg:px-10">
+                        <nav
+                            aria-label="Navigasi utama"
+                            className="hidden items-center gap-6 text-xs font-semibold tracking-wide text-[#425348] uppercase md:flex"
+                        >
                             <a
                                 href="#fitur"
-                                className="transition hover:text-[#1f5a37]"
+                                className="transition-colors hover:text-[#1f5a37]"
                             >
                                 Fitur
                             </a>
                             <a
-                                href="#tentang"
-                                className="transition hover:text-[#1f5a37]"
+                                href="#peran"
+                                className="transition-colors hover:text-[#1f5a37]"
                             >
-                                Tentang
+                                Peran
                             </a>
                             <a
-                                href="#dampak"
-                                className="transition hover:text-[#1f5a37]"
+                                href="#alur"
+                                className="transition-colors hover:text-[#1f5a37]"
                             >
-                                Dampak
+                                Alur
                             </a>
                         </nav>
 
-                        <div className="flex items-center gap-2.5">
-                            {auth.user ? (
-                                <Button
-                                    asChild
-                                    className="rounded-xl bg-[#1f5a37] px-5 font-semibold text-white hover:bg-[#18472b]"
+                        <div className="flex items-center justify-start md:justify-center">
+                            <Link
+                                href="/"
+                                className="inline-flex items-center"
+                                aria-label="Beranda FRS"
+                            >
+                                <AppLogo />
+                            </Link>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-3">
+                            {!isAuthenticated && (
+                                <Link
+                                    href={register()}
+                                    className="inline-flex h-9 items-center justify-center rounded-xl border border-[#dce4da] bg-white px-4 text-xs font-semibold text-[#17241b] transition-colors hover:border-[#1f5a37] hover:text-[#1f5a37]"
                                 >
-                                    <Link href={dashboard()}>
-                                        Dashboard
-                                        <ArrowRight className="size-4" />
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    asChild
-                                    className="rounded-xl bg-[#1f5a37] px-6 font-semibold text-white hover:bg-[#18472b]"
-                                >
-                                    <Link href={login()}>Login</Link>
-                                </Button>
+                                    Daftar Akun
+                                </Link>
                             )}
                         </div>
                     </div>
                 </header>
 
-                <main>
-                    {/* Hero Section */}
-                    <section
-                        id="beranda"
-                        className="relative overflow-hidden pt-10 pb-14 lg:pt-14 lg:pb-16"
-                    >
-                        {/* Organic soft background tint on right */}
-                        <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-0 right-0 hidden h-[540px] w-[48%] rounded-bl-[180px] bg-gradient-to-br from-[#e2efe0] via-[#d2e4ce] to-[#c4dcbf]/80 lg:block"
-                        />
+                {/* Section 1: Editorial Hero Centerpiece */}
+                <section className="relative overflow-hidden bg-[#f4f6f3] px-5 pt-10 pb-16 sm:pt-14 sm:pb-20 lg:px-10 lg:pt-16 lg:pb-24">
+                    <div className="mx-auto flex max-w-6xl flex-col items-center">
+                        <div className="relative flex w-full items-center justify-center py-8 sm:py-12 lg:py-14">
+                            {/* Large editorial display typography behind transparent bowl */}
+                            <h1 className="pointer-events-none text-center text-[3.25rem] leading-[0.88] font-black tracking-tighter text-[#17241b]/[0.11] uppercase select-none sm:text-[5.5rem] md:text-[7rem] lg:text-[8.5rem]">
+                                <span className="block">FOOD WASTE</span>
+                                <span className="block">REDUCTION</span>
+                                <span className="block">SYSTEM</span>
+                            </h1>
 
-                        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 lg:grid-cols-[1.08fr_0.92fr] lg:px-10">
-                            <div className="max-w-xl">
-                                <p className="text-xs font-bold tracking-[0.14em] text-[#1f5a37] uppercase">
-                                    FoodWaste Reduction System
-                                </p>
-
-                                <h1 className="mt-4 text-4xl leading-[1.12] font-extrabold tracking-[-0.03em] text-[#142319] sm:text-5xl lg:text-[3.25rem]">
-                                    Kurangi Food Waste, Tingkatkan Efisiensi
-                                    Operasional Restoran
-                                </h1>
-
-                                <p className="mt-5 text-base leading-7 text-[#536459] sm:text-[17px]">
-                                    Sistem terintegrasi untuk memprediksi
-                                    kebutuhan menu, mengelola pembelian bahan
-                                    baku, memantau inventori, dan mengurangi
-                                    food waste secara data-driven.
-                                </p>
-
-                                <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                                    {auth.user ? (
-                                        <Button
-                                            size="lg"
-                                            variant="outline"
-                                            asChild
-                                            className="h-12 rounded-xl border-[#cdd8ca] bg-white px-7 text-sm font-semibold text-[#1c3325] hover:bg-[#edf3eb]"
-                                        >
-                                            <a href="#fitur">
-                                                Jelajahi Fitur
-                                                <ArrowRight className="size-4" />
-                                            </a>
-                                        </Button>
-                                    ) : (
-                                        <Button
-                                            size="lg"
-                                            asChild
-                                            className="h-12 rounded-xl bg-[#1f5a37] px-7 text-sm font-semibold text-white shadow-md shadow-[#1f5a37]/20 hover:bg-[#17462a]"
-                                        >
-                                            <Link href={register()}>
-                                                Mulai Sekarang
-                                                <ArrowRight className="size-4" />
-                                            </Link>
-                                        </Button>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Hero Bowl Visual + Floating -32% Card */}
-                            <div className="relative mx-auto w-full max-w-[460px] lg:max-w-none">
-                                <div className="relative overflow-hidden rounded-[2.25rem] border border-white/80 bg-[#d5e5d0] p-4 shadow-[0_24px_60px_-28px_rgba(24,71,43,0.35)] sm:p-5">
-                                    <img
-                                        src="/images/hero-bowl.jpg"
-                                        alt="Hidangan restoran segar dalam mangkuk keramik"
-                                        className="aspect-square w-full rounded-[1.75rem] object-cover"
-                                    />
-                                    {/* Floating KPI Stat Badge matching reference */}
-                                    <div className="absolute top-6 right-6 rounded-2xl border border-[#e6ede4] bg-white/95 px-5 py-4 shadow-[0_14px_34px_-12px_rgba(20,56,35,0.28)] backdrop-blur-sm">
-                                        <div className="flex items-center gap-1.5 text-2xl font-extrabold tracking-tight text-[#142319] sm:text-3xl">
-                                            <ArrowDown className="size-6 stroke-[2.75] text-[#459c3c]" />
-                                            <span>-32%</span>
-                                        </div>
-                                        <p className="mt-0.5 text-sm font-semibold text-[#2b3b30]">
-                                            Food Waste
-                                        </p>
-                                        <p className="text-xs text-[#647569]">
-                                            (3 bulan terakhir)
-                                        </p>
-                                    </div>
-                                </div>
+                            {/* Optically centered transparent bowl floating over display text */}
+                            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                                <img
+                                    src="/images/hero-bowl-transparent.png"
+                                    alt="Mangkuk hidangan segar operasional restoran FoodWaste Reduction System"
+                                    className="w-[230px] -translate-y-1 object-contain drop-shadow-[0_24px_30px_rgba(22,60,37,0.28)] select-none sm:w-[330px] sm:-translate-y-2 md:w-[400px] lg:w-[450px]"
+                                />
                             </div>
                         </div>
 
-                        {/* Bottom 3 Feature Highlight Cards */}
-                        <div
-                            id="fitur"
-                            className="relative mx-auto mt-12 max-w-7xl px-6 lg:px-10"
-                        >
-                            <div className="grid gap-4 md:grid-cols-3">
-                                {featureHighlights.map(
-                                    ({ icon: Icon, title, subtitle }) => (
-                                        <article
-                                            key={title}
-                                            className="flex items-center gap-4 rounded-2xl border border-[#e3eae1] bg-white px-6 py-5 shadow-[0_10px_28px_-20px_rgba(22,60,37,0.3)] transition hover:border-[#c8dcc4]"
-                                        >
-                                            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#eaf3e7] text-[#1f5a37]">
-                                                <Icon className="size-6" />
-                                            </span>
-                                            <div>
-                                                <h2 className="text-base font-bold text-[#17241b]">
-                                                    {title}
-                                                </h2>
-                                                <p className="text-sm text-[#5c6d62]">
-                                                    {subtitle}
-                                                </p>
-                                            </div>
-                                        </article>
-                                    ),
-                                )}
-                            </div>
-                        </div>
-                    </section>
+                        <p className="mt-4 max-w-xl text-center text-sm leading-relaxed text-[#526358] sm:text-base">
+                            Sistem operasional restoran terpadu untuk prediksi
+                            permintaan menu, pengelolaan stok bahan baku FEFO,
+                            dan perencanaan pembelian tanpa limbah berlebih.
+                        </p>
 
-                    {/* Tentang / Role-based Operations Section */}
-                    <section
-                        id="tentang"
-                        className="border-t border-[#e5ebe3] bg-white py-16"
-                    >
-                        <div className="mx-auto max-w-7xl px-6 lg:px-10">
-                            <div className="max-w-2xl">
-                                <span className="text-xs font-bold tracking-[0.14em] text-[#1f5a37] uppercase">
-                                    Terintegrasi Per Role
+                        {/* Single primary CTA matching reference button + circular arrow */}
+                        <div className="mt-8">
+                            <Link
+                                href={isAuthenticated ? dashboard() : login()}
+                                className="group inline-flex items-center gap-2 focus-visible:outline-none"
+                            >
+                                <span className="inline-flex h-11 items-center justify-center rounded-xl bg-[#1f5a37] px-7 text-sm font-semibold text-white shadow-xs transition-colors duration-150 ease-in-out group-hover:bg-[#17462a] group-focus-visible:ring-[3px] group-focus-visible:ring-[#2c7248]/45">
+                                    {isAuthenticated
+                                        ? 'Buka Dashboard'
+                                        : 'Masuk ke Sistem'}
                                 </span>
-                                <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#142319]">
-                                    Satu platform untuk seluruh tim restoran
-                                </h2>
-                                <p className="mt-3 text-sm leading-6 text-[#5b6c61]">
-                                    Setiap peran mendapatkan ruang kerja khusus
-                                    yang terhubung langsung ke data penjualan,
-                                    resep, stok FEFO, dan rencana pengadaan.
-                                </p>
+                                <span
+                                    aria-hidden="true"
+                                    className="inline-flex size-11 items-center justify-center rounded-xl border border-[#dce4da] bg-white text-[#1f5a37] transition-all duration-150 ease-in-out group-hover:border-[#1f5a37] group-hover:bg-[#ebf2e9]"
+                                >
+                                    <ArrowRight className="size-4 transition-transform duration-150 ease-in-out group-hover:translate-x-0.5" />
+                                </span>
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+
+                {/* Section 2: Core Capabilities (2-column editorial split) */}
+                <section
+                    id="fitur"
+                    className="mx-auto max-w-6xl scroll-mt-20 px-5 py-16 sm:py-20 lg:px-10 lg:py-24"
+                >
+                    <h2 className="max-w-md text-3xl leading-[1.02] font-extrabold tracking-tight text-[#17241b] uppercase sm:text-4xl lg:text-[2.75rem]">
+                        PRESISI OPERASIONAL DAPUR
+                    </h2>
+
+                    <div className="mt-10 grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+                        <div className="lg:col-span-5">
+                            <div className="overflow-hidden rounded-2xl border border-[#e4eae2] bg-[#f4f6f3] p-5">
+                                <img
+                                    src="/images/login-eco-box.jpg"
+                                    alt="Pengelolaan bahan pangan ramah lingkungan FRS"
+                                    className="aspect-square w-full rounded-xl object-cover"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-8 lg:col-span-7">
+                            <div className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
+                                {coreCapabilities.map((item) => (
+                                    <div key={item.title} className="space-y-2">
+                                        <h3 className="text-sm font-extrabold tracking-tight text-[#17241b] uppercase">
+                                            {item.title}
+                                        </h3>
+                                        <p className="text-xs leading-relaxed text-[#5f6f64] sm:text-sm">
+                                            {item.description}
+                                        </p>
+                                    </div>
+                                ))}
                             </div>
 
-                            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                                {roleWorkflows.map(
-                                    ({ icon: Icon, role, desc }) => (
-                                        <article
-                                            key={role}
-                                            className="rounded-2xl border border-[#e4eae2] bg-[#f8faf7] p-6 transition hover:border-[#c5dac1] hover:bg-white"
-                                        >
-                                            <span className="inline-flex size-11 items-center justify-center rounded-xl bg-[#e7f2e5] text-[#1f5a37]">
-                                                <Icon className="size-5" />
+                            <p className="border-t border-[#e4eae2] pt-6 text-xs leading-relaxed text-[#526358] sm:text-sm">
+                                Seluruh modul saling terhubung dalam satu basis
+                                data operasional sehingga keputusan pembelian,
+                                produksi dapur, dan pencatatan transaksi selalu
+                                mengacu pada kondisi stok aktual.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                {/* Section 3: Role-Based Workspaces (4-column asymmetric showcase) */}
+                <section
+                    id="peran"
+                    className="scroll-mt-20 border-y border-[#e4eae2]/70 bg-[#f7f8f5] px-5 py-16 sm:py-20 lg:px-10 lg:py-24"
+                >
+                    <div className="mx-auto max-w-6xl">
+                        <div className="mx-auto max-w-2xl text-center">
+                            <h2 className="text-3xl leading-[1.05] font-extrabold tracking-tight text-[#17241b] uppercase sm:text-4xl">
+                                DIRANCANG UNTUK SETIAP PERAN
+                            </h2>
+                            <p className="mt-3 text-sm leading-relaxed text-[#5f6f64]">
+                                Akses berbasis peran (RBAC) memastikan setiap
+                                tim melihat metrik, menu, dan aksi yang relevan
+                                dengan tanggung jawab hariannya.
+                            </p>
+                        </div>
+
+                        <div className="mt-12 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                            {roleCards.map((item) => {
+                                const Icon = item.icon;
+                                return (
+                                    <article
+                                        key={item.role}
+                                        tabIndex={0}
+                                        className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#e4eae2] bg-white transition-[border-color,box-shadow] duration-200 ease-in-out outline-none hover:border-[#1f5a37]/30 hover:shadow-[0_14px_34px_-20px_rgba(22,60,37,0.35)] focus-visible:border-[#1f5a37] focus-visible:ring-[3px] focus-visible:ring-[#2c7248]/35 active:border-[#1f5a37]/30"
+                                    >
+                                        <div className="flex flex-col items-center justify-center px-6 py-9">
+                                            <span className="flex size-14 items-center justify-center rounded-2xl bg-[#f4f6f3] text-[#1f5a37] transition-colors duration-200 ease-in-out group-hover:bg-[#ebf2e9] group-focus-visible:bg-[#ebf2e9] group-active:bg-[#ebf2e9]">
+                                                <Icon
+                                                    className="size-7"
+                                                    aria-hidden="true"
+                                                />
                                             </span>
-                                            <h3 className="mt-4 text-base font-bold text-[#17241b]">
-                                                {role}
+                                            <span className="mt-4 text-[11px] font-semibold tracking-wider text-[#5f6f64] uppercase">
+                                                {item.tag}
+                                            </span>
+                                        </div>
+                                        <div className="border-t border-[#edf1ec] bg-white px-6 py-5 text-[#17241b] transition-colors duration-200 ease-in-out group-hover:border-[#1f5a37] group-hover:bg-[#1f5a37] group-hover:text-white group-focus-visible:border-[#1f5a37] group-focus-visible:bg-[#1f5a37] group-focus-visible:text-white group-active:border-[#1f5a37] group-active:bg-[#1f5a37] group-active:text-white">
+                                            <h3 className="text-sm font-extrabold tracking-wide uppercase">
+                                                {item.role}
                                             </h3>
-                                            <p className="mt-2 text-sm leading-6 text-[#5c6d62]">
-                                                {desc}
+                                            <p className="mt-1.5 text-xs leading-relaxed text-[#5f6f64] transition-colors duration-200 ease-in-out group-hover:text-white/85 group-focus-visible:text-white/85 group-active:text-white/85">
+                                                {item.description}
                                             </p>
-                                        </article>
-                                    ),
-                                )}
-                            </div>
+                                        </div>
+                                    </article>
+                                );
+                            })}
                         </div>
-                    </section>
+                    </div>
+                </section>
 
-                    {/* Dampak Section */}
-                    <section id="dampak" className="py-16">
-                        <div className="mx-auto max-w-7xl px-6 lg:px-10">
-                            <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#1b5232] via-[#17462a] to-[#113520] p-8 text-white shadow-xl sm:p-12">
-                                <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-                                    <div>
-                                        <p className="text-xs font-bold tracking-[0.14em] text-lime-200 uppercase">
-                                            Dampak Operasional Nyata
-                                        </p>
-                                        <h2 className="mt-3 text-3xl font-bold tracking-tight">
-                                            Keputusan stok lebih akurat, limbah
-                                            dapur lebih terkendali
-                                        </h2>
-                                        <p className="mt-3 max-w-xl text-sm leading-6 text-white/80">
-                                            Dengan menggabungkan prediksi
-                                            permintaan harian, pemantauan batch
-                                            FEFO, dan persetujuan purchase plan,
-                                            restoran menekan biaya bahan
-                                            terbuang tanpa mengorbankan
-                                            ketersediaan menu.
-                                        </p>
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        {[
-                                            {
-                                                value: '-32%',
-                                                label: 'Penurunan Food Waste',
-                                            },
-                                            {
-                                                value: '95,8%',
-                                                label: 'Efisiensi Bahan Baku',
-                                            },
-                                            {
-                                                value: 'FEFO',
-                                                label: 'Kontrol Batch Otomatis',
-                                            },
-                                            {
-                                                value: '4 Role',
-                                                label: 'Alur Kerja Terpadu',
-                                            },
-                                        ].map((metric) => (
-                                            <div
-                                                key={metric.label}
-                                                className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-xs"
-                                            >
-                                                <p className="text-2xl font-extrabold text-lime-200">
-                                                    {metric.value}
-                                                </p>
-                                                <p className="mt-1 text-xs text-white/80">
-                                                    {metric.label}
-                                                </p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-                </main>
+                {/* Section 4: Integrated Operational Workflow (numbered steps) */}
+                <section
+                    id="alur"
+                    className="mx-auto max-w-6xl scroll-mt-20 px-5 py-16 sm:py-20 lg:px-10 lg:py-24"
+                >
+                    <div className="mx-auto max-w-2xl text-center">
+                        <h2 className="text-3xl leading-[1.05] font-extrabold tracking-tight text-[#17241b] uppercase sm:text-4xl">
+                            ALUR KERJA TERINTEGRASI
+                        </h2>
+                        <p className="mt-3 text-sm leading-relaxed text-[#5f6f64]">
+                            Tiga tahap utama yang menghubungkan perencanaan
+                            pembelian, operasional dapur, dan evaluasi limbah
+                            secara berkelanjutan.
+                        </p>
+                    </div>
 
-                <footer className="border-t border-[#e5ebe3] bg-white">
-                    <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-xs text-[#617166] lg:px-10">
-                        <span className="font-semibold text-[#1f5a37]">
-                            FRS · FoodWaste Reduction System
-                        </span>
-                        <span>
-                            Sistem Pengelolaan Operasional Restoran Berbasis
-                            Prediksi dan Reduksi Food Waste.
-                        </span>
+                    <div className="mt-12 grid gap-6 md:grid-cols-3">
+                        {workflowSteps.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <article
+                                    key={item.step}
+                                    className="rounded-2xl border border-[#e4eae2] bg-white p-6"
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex size-8 items-center justify-center rounded-full border border-[#dce4da] text-xs font-bold text-[#17241b] tabular-nums">
+                                            {item.step}
+                                        </span>
+                                        <span className="flex size-9 items-center justify-center rounded-xl bg-[#ebf2e9] text-[#1f5a37]">
+                                            <Icon
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                    </div>
+                                    <h3 className="mt-6 text-base font-extrabold tracking-tight text-[#17241b] uppercase">
+                                        {item.title}
+                                    </h3>
+                                    <p className="mt-2 text-xs leading-relaxed text-[#5f6f64] sm:text-sm">
+                                        {item.description}
+                                    </p>
+                                </article>
+                            );
+                        })}
+                    </div>
+                </section>
+
+                {/* Minimalist Footer */}
+                <footer className="border-t border-[#e4eae2] bg-[#f4f6f3] px-5 py-8 lg:px-10">
+                    <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
+                        <AppLogo />
+                        <p className="text-center text-xs text-[#5f6f64] sm:text-right">
+                            © 2026 FoodWaste Reduction System (FRS) · Sistem
+                            Operasional Restoran Berbasis Prediksi & FEFO
+                        </p>
                     </div>
                 </footer>
             </div>

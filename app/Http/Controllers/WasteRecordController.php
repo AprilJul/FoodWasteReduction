@@ -20,7 +20,7 @@ class WasteRecordController extends Controller
 
     public function record(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF), 403);
         $data = $request->validate([
             'waste_id' => ['required', 'string', 'size:16', 'regex:/^WST\d{13}$/', 'unique:waste_records,waste_id'],
             'batch_id' => ['required', 'exists:inventory_batches,batch_id'], 'tanggal' => ['required', 'date'],
