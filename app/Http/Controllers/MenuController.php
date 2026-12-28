@@ -11,14 +11,14 @@ class MenuController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::KASIR), 403);
+        $this->authorizeRoles($request, Role::MANAGER, Role::KASIR);
 
         return response()->json(DB::table('menus')->orderBy('nama_menu')->paginate(20));
     }
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'menu_id' => ['required', 'string', 'size:16', 'regex:/^MNU\d{13}$/', 'unique:menus,menu_id'],
             'nama_menu' => ['required', 'string', 'max:100'], 'harga_jual' => ['required', 'numeric', 'min:0'],
@@ -31,7 +31,7 @@ class MenuController extends Controller
 
     public function update(Request $request, string $menuId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'nama_menu' => ['sometimes', 'required', 'string', 'max:100'],
             'harga_jual' => ['sometimes', 'required', 'numeric', 'min:0'], 'status_aktif' => ['sometimes', 'boolean'],
@@ -46,7 +46,7 @@ class MenuController extends Controller
 
     public function destroy(Request $request, string $menuId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $deleted = DB::table('menus')->where('menu_id', $menuId)->delete();
         abort_unless($deleted > 0, 404);
 
@@ -55,7 +55,7 @@ class MenuController extends Controller
 
     public function recipes(Request $request, string $menuId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::KITCHEN_STAFF), 403);
+        $this->authorizeRoles($request, Role::MANAGER, Role::KITCHEN_STAFF);
         abort_unless(DB::table('menus')->where('menu_id', $menuId)->exists(), 404);
 
         return response()->json(DB::table('recipe_details')->join('ingredients', 'ingredients.ingredient_id', '=', 'recipe_details.ingredient_id')
@@ -64,7 +64,7 @@ class MenuController extends Controller
 
     public function addRecipe(Request $request, string $menuId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         abort_unless(DB::table('menus')->where('menu_id', $menuId)->exists(), 404);
         $data = $request->validate([
             'recipe_detail_id' => ['required', 'string', 'size:6', 'regex:/^RCD\d{3}$/', 'unique:recipe_details,recipe_detail_id'],
@@ -78,7 +78,7 @@ class MenuController extends Controller
 
     public function isActive(Request $request, string $menuId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::KASIR), 403);
+        $this->authorizeRoles($request, Role::MANAGER, Role::KASIR);
         $menu = DB::table('menus')->where('menu_id', $menuId)->firstOrFail();
 
         return response()->json(['menu_id' => $menuId, 'active' => (bool) $menu->status_aktif]);
