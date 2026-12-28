@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\PurchaseRecommendation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ class PurchaseRecommendationController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'recommendation_id' => ['required', 'string', 'size:16', 'regex:/^PRC\d{13}$/', 'unique:purchase_recommendations,recommendation_id'],
             'ingredient_id' => ['required', 'exists:ingredients,ingredient_id'],
@@ -32,7 +33,7 @@ class PurchaseRecommendationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER) || $request->user()->hasRole(Role::PURCHASING_STAFF), 403);
+        $this->authorizeRoles($request, Role::MANAGER, Role::PURCHASING_STAFF);
 
         return response()->json(DB::table('purchase_recommendations')
             ->join('ingredients', 'ingredients.ingredient_id', '=', 'purchase_recommendations.ingredient_id')
@@ -42,7 +43,7 @@ class PurchaseRecommendationController extends Controller
 
     public function updateApprovedQuantity(Request $request, string $recommendationId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['jumlah_disetujui' => ['required', 'numeric', 'min:0']]);
         $recommendation = DB::table('purchase_recommendations')->where('recommendation_id', $recommendationId)->firstOrFail();
         $plan = $recommendation->purchase_plan_id
@@ -59,11 +60,11 @@ class PurchaseRecommendationController extends Controller
 
     public function relativeDifference(Request $request, string $recommendationId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $item = DB::table('purchase_recommendations')->where('recommendation_id', $recommendationId)->firstOrFail();
         $recommended = (float) $item->jumlah_disarankan;
         $approved = $item->jumlah_disetujui === null ? null : (float) $item->jumlah_disetujui;
-        $difference = $approved === null ? null : ($recommended == 0.0 ? ($approved == 0.0 ? 0.0 : null) : abs($approved - $recommended) / $recommended * 100);
+        $difference = PurchaseRecommendation::calculateRelativeDifference($recommended, $approved);
 
         return response()->json(['recommendation_id' => $recommendationId, 'selisih_relatif_persen' => $difference]);
     }

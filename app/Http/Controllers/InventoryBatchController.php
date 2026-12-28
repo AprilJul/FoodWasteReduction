@@ -11,7 +11,7 @@ class InventoryBatchController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::PURCHASING_STAFF, Role::MANAGER);
 
         return response()->json(DB::table('inventory_batches')->join('ingredients', 'ingredients.ingredient_id', '=', 'inventory_batches.ingredient_id')
             ->orderBy('tanggal_kedaluwarsa')->paginate(30, ['inventory_batches.*', 'ingredients.nama_bahan', 'ingredients.satuan']));
@@ -19,7 +19,7 @@ class InventoryBatchController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF);
         $data = $request->validate([
             'batch_id' => ['required', 'string', 'size:16', 'regex:/^IBT\d{13}$/', 'unique:inventory_batches,batch_id'],
             'ingredient_id' => ['required', 'exists:ingredients,ingredient_id'], 'jumlah_stok' => ['required', 'numeric', 'gt:0'],
@@ -32,7 +32,7 @@ class InventoryBatchController extends Controller
 
     public function usable(Request $request, string $batchId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::PURCHASING_STAFF, Role::MANAGER);
         $batch = DB::table('inventory_batches')->where('batch_id', $batchId)->firstOrFail();
         $usable = $batch->tanggal_kedaluwarsa >= today()->toDateString();
 

@@ -9,22 +9,28 @@ use Illuminate\Support\Facades\DB;
 
 class PurchaseScheduleController extends Controller
 {
+    /** @var array<string, int> */
+    private const array CYCLE_LENGTH_DAYS = [
+        'MINGGU' => 3,
+        'RABU' => 2,
+        'JUMAT' => 2,
+    ];
+
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF, Role::MANAGER);
 
         return response()->json(DB::table('purchase_schedules')->orderBy('hari_pembelian')->get());
     }
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'hari_pembelian' => ['required', 'in:MINGGU,RABU,JUMAT'], 'aktif' => ['sometimes', 'boolean'],
         ]);
-        $cycles = ['MINGGU' => 3, 'RABU' => 2, 'JUMAT' => 2];
         $scheduleId = DB::table('purchase_schedules')->insertGetId($data + [
-            'panjang_siklus_hari' => $cycles[$data['hari_pembelian']], 'aktif' => $data['aktif'] ?? true,
+            'panjang_siklus_hari' => self::CYCLE_LENGTH_DAYS[$data['hari_pembelian']], 'aktif' => $data['aktif'] ?? true,
             'managed_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
         ], 'schedule_id');
 
@@ -33,10 +39,10 @@ class PurchaseScheduleController extends Controller
 
     public function update(Request $request, int $scheduleId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['hari_pembelian' => ['sometimes', 'required', 'in:MINGGU,RABU,JUMAT'], 'aktif' => ['sometimes', 'boolean']]);
         if (isset($data['hari_pembelian'])) {
-            $data['panjang_siklus_hari'] = ['MINGGU' => 3, 'RABU' => 2, 'JUMAT' => 2][$data['hari_pembelian']];
+            $data['panjang_siklus_hari'] = self::CYCLE_LENGTH_DAYS[$data['hari_pembelian']];
         }
         abort_unless(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->exists(), 404);
         $data['managed_by'] = $request->user()->id;
@@ -48,7 +54,7 @@ class PurchaseScheduleController extends Controller
 
     public function destroy(Request $request, int $scheduleId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         abort_unless(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->delete() > 0, 404);
 
         return response()->json(status: 204);

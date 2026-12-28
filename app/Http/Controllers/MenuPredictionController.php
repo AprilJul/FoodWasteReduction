@@ -19,7 +19,7 @@ class MenuPredictionController extends Controller
 
     public function run(Request $request, string $menuId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'prediction_id' => ['required', 'string', 'size:16', 'regex:/^MPR\d{13}$/', 'unique:menu_predictions,prediction_id'],
             'tanggal' => ['required', 'date', 'after_or_equal:today'], 'alpha' => ['required', 'numeric', 'gt:0', 'lte:1'],
@@ -94,7 +94,7 @@ class MenuPredictionController extends Controller
 
     public function mape(Request $request, string $predictionId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['penjualan_aktual' => ['required', 'integer', 'min:0']]);
         $prediction = DB::table('menu_predictions')->where('prediction_id', $predictionId)->firstOrFail();
         if ((int) $data['penjualan_aktual'] === 0) {
@@ -107,7 +107,7 @@ class MenuPredictionController extends Controller
 
     public function convertRequirements(Request $request, string $predictionId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $prediction = DB::table('menu_predictions')->where('prediction_id', $predictionId)->firstOrFail();
 
         return response()->json(['prediction_id' => $predictionId,
