@@ -19,10 +19,10 @@ class PurchaseController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF), 403);
         $data = $request->validate([
             'purchase_id' => ['required', 'string', 'size:16', 'regex:/^PUR\d{13}$/', 'unique:purchases,purchase_id'],
-            'supplier_id' => ['required', 'exists:suppliers,supplier_id'], 'purchase_plan_id' => ['nullable', 'exists:purchase_plans,id'],
+            'supplier_id' => ['required', 'exists:suppliers,supplier_id'], 'purchase_plan_id' => ['required', 'exists:purchase_plans,id'],
             'tanggal_pembelian' => ['required', 'date'],
             'details' => ['required', 'array', 'min:1'],
             'details.*.purchase_detail_id' => ['required', 'string', 'size:16', 'regex:/^PDT\d{13}$/', 'distinct', 'unique:purchase_details,purchase_detail_id'],
@@ -31,10 +31,8 @@ class PurchaseController extends Controller
         ]);
 
         $purchase = DB::transaction(function () use ($data, $request) {
-            if (! empty($data['purchase_plan_id'])) {
-                $plan = DB::table('purchase_plans')->where('id', $data['purchase_plan_id'])->lockForUpdate()->firstOrFail();
-                abort_unless($plan->status === 'DISETUJUI', 422, 'Pembelian hanya dapat dicatat dari purchase plan yang disetujui.');
-            }
+            $plan = DB::table('purchase_plans')->where('id', $data['purchase_plan_id'])->lockForUpdate()->firstOrFail();
+            abort_unless($plan->status === 'DISETUJUI', 422, 'Pembelian hanya dapat dicatat dari purchase plan yang disetujui.');
             $total = 0.0;
             foreach ($data['details'] as $line) {
                 $total += (float) ($line['harga_satuan'] ?? 0) * (float) $line['jumlah'];
