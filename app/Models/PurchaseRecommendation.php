@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\PurchasePlanStatus;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property string $recommendation_id
@@ -84,8 +86,19 @@ class PurchaseRecommendation extends Model
             throw new DomainException('Jumlah disetujui tidak boleh negatif.');
         }
 
-        $this->jumlah_disetujui = (string) $jumlahBaru;
-        $this->save();
+        DB::transaction(function () use ($jumlahBaru): void {
+            /** @var self $recommendation */
+            $recommendation = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            $plan = $recommendation->purchasePlan;
+            if (! $plan || $plan->status !== PurchasePlanStatus::MENUNGGU) {
+                throw new DomainException('Jumlah hanya dapat diubah selama purchase plan menunggu persetujuan.');
+            }
+
+            $recommendation->jumlah_disetujui = (string) $jumlahBaru;
+            $recommendation->save();
+        });
+
+        $this->refresh();
     }
 
     public function hitungSelisihRelatif(): float
@@ -116,5 +129,25 @@ class PurchaseRecommendation extends Model
     public function getJumlahDisarankan(): float
     {
         return (float) $this->jumlah_disarankan;
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public static function buatRekomendasi(array $attributes): self
+    {
+        return DB::transaction(function () use ($attributes): self {
+            $schedule = PurchaseSchedule::query()
+                ->whereKey($attributes['schedule_id'])
+                ->where('aktif', true)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $schedule) {
+                throw new DomainException('Jadwal pembelian tidak aktif.');
+            }
+
+            $attributes['target_stock'] = (float) $attributes['kebutuhan_siklus'] + (float) $attributes['safety_stock'];
+
+            return self::query()->create($attributes);
+        });
     }
 }
