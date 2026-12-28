@@ -231,3 +231,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Delegated FEFO stock reduction, usable stock/batch checks, order status transitions, and waste stock deduction from `OrderController`, `IngredientController`, `InventoryBatchController`, and `WasteRecordController` to Domain Models (`Order`, `Ingredient`, `InventoryBatch`, `WasteRecord`) with `DomainException` mapped to HTTP `422` (Issue #4).
 - Tightened `OrderStatus::canTransitionTo()` so `DIPROSES` orders can only transition to `SELESAI` (disallowing `DIPROSES -> BATAL`), and added row-level `lockForUpdate()` inside `Order::prosesPesanan()` to prevent concurrent double-deduction.
 - Applied `final` modifier to leaf Fortify action classes `CreateNewUser` and `ResetUserPassword` (Issue #8).
+
+## [0.10.1] - 2026-12-29
+
+### Changed
+
+- Extracted dashboard metric queries and dashboard data preparation from `DashboardController` into `DashboardMetricsService` (Issue #7). The controller now delegates data assembly and renders the Inertia page.
