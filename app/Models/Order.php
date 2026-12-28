@@ -78,14 +78,51 @@ class Order extends Model
         return true;
     }
 
-    public function prosesPesanan(): void
+    /**
+     * @return array<int, array{ingredient_id: string, nama_bahan: string, dibutuhkan: float, tersedia: float, satuan: string}>
+     */
+    public function cekKekuranganBahan(): array
     {
-        if (! $this->status_pesanan->canTransitionTo(OrderStatus::DIPROSES)) {
-            throw new DomainException('Transisi status pesanan ke DIPROSES tidak valid.');
+        $requirements = $this->hitungKebutuhanBahan();
+        if ($requirements === []) {
+            throw new DomainException('Pesanan belum memiliki resep bahan baku.');
         }
 
+        $shortages = [];
+
+        foreach ($requirements as $ingredientId => $needed) {
+            /** @var Ingredient|null $ingredient */
+            $ingredient = Ingredient::query()->find($ingredientId);
+            if (! $ingredient) {
+                throw new DomainException("Bahan baku {$ingredientId} tidak ditemukan.");
+            }
+
+            $available = $ingredient->hitungStokLayakPakai($this->tanggal_waktu);
+            if ($available + 0.00001 < $needed) {
+                $shortages[] = [
+                    'ingredient_id' => $ingredientId,
+                    'nama_bahan' => $ingredient->nama_bahan,
+                    'dibutuhkan' => $needed,
+                    'tersedia' => $available,
+                    'satuan' => $ingredient->satuan,
+                ];
+            }
+        }
+
+        return $shortages;
+    }
+
+    public function prosesPesanan(): void
+    {
         DB::transaction(function (): void {
-            $requirements = $this->hitungKebutuhanBahan();
+            /** @var self $lockedOrder */
+            $lockedOrder = self::query()->whereKey($this->order_id)->lockForUpdate()->firstOrFail();
+
+            if (! $lockedOrder->status_pesanan->canTransitionTo(OrderStatus::DIPROSES)) {
+                throw new DomainException('Hanya pesanan berstatus menunggu yang dapat diproses.');
+            }
+
+            $requirements = $lockedOrder->hitungKebutuhanBahan();
             if ($requirements === []) {
                 throw new DomainException('Pesanan belum memiliki resep bahan baku.');
             }
@@ -97,18 +134,21 @@ class Order extends Model
                     throw new DomainException("Bahan baku {$ingredientId} tidak ditemukan.");
                 }
 
-                $ingredient->kurangiStokFefo($needed, $this->tanggal_waktu);
+                $ingredient->kurangiStokFefo($needed, $lockedOrder->tanggal_waktu);
             }
 
+            $lockedOrder->status_pesanan = OrderStatus::DIPROSES;
+            $lockedOrder->save();
+
             $this->status_pesanan = OrderStatus::DIPROSES;
-            $this->save();
+            $this->updated_at = $lockedOrder->updated_at;
         });
     }
 
     public function selesaikanPesanan(): void
     {
         if (! $this->status_pesanan->canTransitionTo(OrderStatus::SELESAI)) {
-            throw new DomainException('Transisi status pesanan ke SELESAI tidak valid.');
+            throw new DomainException('Hanya pesanan yang sedang diproses yang dapat diselesaikan.');
         }
 
         $this->status_pesanan = OrderStatus::SELESAI;
@@ -118,7 +158,7 @@ class Order extends Model
     public function batalkanPesanan(): void
     {
         if (! $this->status_pesanan->canTransitionTo(OrderStatus::BATAL)) {
-            throw new DomainException('Transisi status pesanan ke BATAL tidak valid.');
+            throw new DomainException('Pesanan hanya dapat dibatalkan sebelum bahan dikeluarkan dari stok.');
         }
 
         $this->status_pesanan = OrderStatus::BATAL;

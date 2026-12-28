@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Requests\Auth\CompletePasswordResetRequest;
+use App\Http\Requests\Auth\RejectPasswordResetRequest;
+use App\Http\Requests\Auth\SendPasswordResetOtpRequest;
+use App\Http\Requests\Auth\StorePasswordResetRequest;
+use App\Http\Requests\Auth\VerifyPasswordResetOtpRequest;
 use App\Models\Notification;
 use App\Models\PasswordResetRequest;
 use App\Models\User;
@@ -12,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,11 +33,9 @@ class PasswordResetRequestController extends Controller
      * Step 1: User submits a password reset request by account name.
      * Generic response prevents account enumeration.
      */
-    public function store(Request $request): JsonResponse
+    public function store(StorePasswordResetRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-        ]);
+        $validated = $request->validated();
 
         $user = User::query()->where('name', $validated['name'])->first();
 
@@ -82,12 +84,9 @@ class PasswordResetRequestController extends Controller
      * Step 2a: After Manager approval, user submits registered email to receive a single-use OTP.
      * Generic response prevents account/email enumeration.
      */
-    public function sendEmailOtp(Request $request): JsonResponse
+    public function sendEmailOtp(SendPasswordResetOtpRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255'],
-        ]);
+        $validated = $request->validated();
 
         $user = User::query()->where('name', $validated['name'])->first();
 
@@ -123,13 +122,9 @@ class PasswordResetRequestController extends Controller
     /**
      * Step 2b: Verify the 6-digit email OTP and issue a single-use, time-limited reset token.
      */
-    public function verifyEmailOtp(Request $request): JsonResponse
+    public function verifyEmailOtp(VerifyPasswordResetOtpRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255'],
-            'otp' => ['required', 'digits:6'],
-        ]);
+        $validated = $request->validated();
 
         $user = User::query()->where('name', $validated['name'])->first();
         if ($user === null || strcasecmp($user->email, $validated['email']) !== 0) {
@@ -169,13 +164,9 @@ class PasswordResetRequestController extends Controller
     /**
      * Step 3: Complete password reset using the single-use verified token.
      */
-    public function complete(Request $request): JsonResponse
+    public function complete(CompletePasswordResetRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'token' => ['required', 'string', 'size:64'],
-            'password' => ['required', 'string', 'confirmed', Password::defaults()],
-        ]);
+        $validated = $request->validated();
 
         $user = User::query()->where('name', $validated['name'])->first();
         if ($user === null) {
@@ -296,16 +287,14 @@ class PasswordResetRequestController extends Controller
     /**
      * Manager API: Reject a pending password reset request.
      */
-    public function reject(Request $request, int $requestId): JsonResponse
+    public function reject(RejectPasswordResetRequest $request, int $requestId): JsonResponse
     {
         $manager = $request->user();
         if (! $manager?->hasRole(Role::MANAGER)) {
             return response()->json(['message' => 'Hanya Manager yang berwenang menolak permintaan ini.'], 403);
         }
 
-        $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $resetRequest = PasswordResetRequest::query()->findOrFail($requestId);
 
