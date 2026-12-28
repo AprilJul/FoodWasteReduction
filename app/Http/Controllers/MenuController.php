@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Requests\Menus\AddMenuRecipeRequest;
+use App\Http\Requests\Menus\StoreMenuRequest;
+use App\Http\Requests\Menus\UpdateMenuRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,26 +19,19 @@ class MenuController extends Controller
         return response()->json(DB::table('menus')->orderBy('nama_menu')->paginate(20));
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreMenuRequest $request): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate([
-            'menu_id' => ['required', 'string', 'size:16', 'regex:/^MNU\d{13}$/', 'unique:menus,menu_id'],
-            'nama_menu' => ['required', 'string', 'max:100'], 'harga_jual' => ['required', 'numeric', 'min:0'],
-            'status_aktif' => ['sometimes', 'boolean'],
-        ]);
+        $data = $request->validated();
         DB::table('menus')->insert($data + ['status_aktif' => $data['status_aktif'] ?? true, 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(DB::table('menus')->where('menu_id', $data['menu_id'])->first(), 201);
     }
 
-    public function update(Request $request, string $menuId): JsonResponse
+    public function update(UpdateMenuRequest $request, string $menuId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate([
-            'nama_menu' => ['sometimes', 'required', 'string', 'max:100'],
-            'harga_jual' => ['sometimes', 'required', 'numeric', 'min:0'], 'status_aktif' => ['sometimes', 'boolean'],
-        ]);
+        $data = $request->validated();
         abort_unless($data !== [], 422, 'Tidak ada perubahan yang dikirim.');
         $data['updated_at'] = now();
         abort_unless(DB::table('menus')->where('menu_id', $menuId)->exists(), 404);
@@ -62,15 +58,11 @@ class MenuController extends Controller
             ->where('menu_id', $menuId)->get(['recipe_details.*', 'ingredients.nama_bahan', 'ingredients.satuan']));
     }
 
-    public function addRecipe(Request $request, string $menuId): JsonResponse
+    public function addRecipe(AddMenuRecipeRequest $request, string $menuId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
         abort_unless(DB::table('menus')->where('menu_id', $menuId)->exists(), 404);
-        $data = $request->validate([
-            'recipe_detail_id' => ['required', 'string', 'size:6', 'regex:/^RCD\d{3}$/', 'unique:recipe_details,recipe_detail_id'],
-            'ingredient_id' => ['required', 'exists:ingredients,ingredient_id', 'unique:recipe_details,ingredient_id,NULL,recipe_detail_id,menu_id,'.$menuId],
-            'jumlah_per_porsi' => ['required', 'numeric', 'gt:0'],
-        ]);
+        $data = $request->validated();
         DB::table('recipe_details')->insert($data + ['menu_id' => $menuId, 'created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(DB::table('recipe_details')->where('recipe_detail_id', $data['recipe_detail_id'])->first(), 201);

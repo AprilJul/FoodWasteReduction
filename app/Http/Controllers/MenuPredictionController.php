@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Contracts\MenuPredictorInterface;
 use App\Enums\Role;
+use App\Http\Requests\Forecasting\CalculateMapeRequest;
+use App\Http\Requests\Forecasting\RunMenuPredictionRequest;
 use App\Models\Menu;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -17,13 +19,10 @@ class MenuPredictionController extends Controller
         private readonly MenuPredictorInterface $predictor,
     ) {}
 
-    public function run(Request $request, string $menuId): JsonResponse
+    public function run(RunMenuPredictionRequest $request, string $menuId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate([
-            'prediction_id' => ['required', 'string', 'size:16', 'regex:/^MPR\d{13}$/', 'unique:menu_predictions,prediction_id'],
-            'tanggal' => ['required', 'date', 'after_or_equal:today'], 'alpha' => ['required', 'numeric', 'gt:0', 'lte:1'],
-        ]);
+        $data = $request->validated();
         $menu = Menu::query()->where('menu_id', $menuId)->where('status_aktif', true)->first();
         abort_unless($menu !== null, 404, 'Menu tidak ditemukan atau tidak aktif.');
 
@@ -92,10 +91,10 @@ class MenuPredictionController extends Controller
             ->values()->all();
     }
 
-    public function mape(Request $request, string $predictionId): JsonResponse
+    public function mape(CalculateMapeRequest $request, string $predictionId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate(['penjualan_aktual' => ['required', 'integer', 'min:0']]);
+        $data = $request->validated();
         $prediction = DB::table('menu_predictions')->where('prediction_id', $predictionId)->firstOrFail();
         if ((int) $data['penjualan_aktual'] === 0) {
             throw ValidationException::withMessages(['penjualan_aktual' => 'MAPE tidak terdefinisi saat penjualan aktual bernilai nol.']);

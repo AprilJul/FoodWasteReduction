@@ -29,7 +29,7 @@ test('OrderStatus enforces valid state transitions', function () {
         ->and(OrderStatus::MENUNGGU->canTransitionTo(OrderStatus::BATAL))->toBeTrue()
         ->and(OrderStatus::MENUNGGU->canTransitionTo(OrderStatus::SELESAI))->toBeFalse()
         ->and(OrderStatus::DIPROSES->canTransitionTo(OrderStatus::SELESAI))->toBeTrue()
-        ->and(OrderStatus::DIPROSES->canTransitionTo(OrderStatus::BATAL))->toBeTrue()
+        ->and(OrderStatus::DIPROSES->canTransitionTo(OrderStatus::BATAL))->toBeFalse()
         ->and(OrderStatus::SELESAI->canTransitionTo(OrderStatus::BATAL))->toBeFalse()
         ->and(OrderStatus::BATAL->canTransitionTo(OrderStatus::DIPROSES))->toBeFalse();
 });
