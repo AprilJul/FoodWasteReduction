@@ -92,7 +92,7 @@ class Purchase extends Model
     }
 
     /** @param array<string, mixed> $attributes
-     *  @param array<int, array<string, mixed>> $details
+     * @param  array<int, array<string, mixed>>  $details
      */
     public static function catatPembelian(array $attributes, array $details, User $pencatat): self
     {
