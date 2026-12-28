@@ -217,3 +217,18 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Removed
 
 - Removed unused dead code `app/Http/Requests/Settings/TwoFactorAuthenticationRequest.php` left over from the earlier 2FA removal.
+
+
+## [0.10.0] - 2026-12-28
+
+### Added
+
+- Added 20 dedicated `final` `FormRequest` classes under `app/Http/Requests/` (`Auth`, `Forecasting`, `Ingredients`, `Inventory`, `Menus`, `Orders`, `SpecialDays`, `Suppliers`, `Users`, `Waste`) to replace inline controller validation across 10 non-purchasing controllers (Issue #8).
+- Added `Order::cekKekuranganBahan()` in `app/Models/Order.php` to compute detailed ingredient shortages inside the domain model.
+- Added `tests/Feature/OrdersAndInventoryDelegationTest.php` covering domain model delegation for orders, FEFO stock reduction, batch usability, waste recording, and `FormRequest` validation.
+
+### Changed
+
+- Delegated FEFO stock reduction, usable stock/batch checks, order status transitions, and waste stock deduction from `OrderController`, `IngredientController`, `InventoryBatchController`, and `WasteRecordController` to Domain Models (`Order`, `Ingredient`, `InventoryBatch`, `WasteRecord`) with `DomainException` mapped to HTTP `422` (Issue #4).
+- Tightened `OrderStatus::canTransitionTo()` so `DIPROSES` orders can only transition to `SELESAI` (disallowing `DIPROSES -> BATAL`), and added row-level `lockForUpdate()` inside `Order::prosesPesanan()` to prevent concurrent double-deduction.
+- Applied `final` modifier to leaf Fortify action classes `CreateNewUser` and `ResetUserPassword` (Issue #8).
