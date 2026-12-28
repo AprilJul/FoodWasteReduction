@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\PurchaseRecommendation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ class PurchasePlanController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF, Role::MANAGER);
 
         $query = DB::table('purchase_plans')->orderByDesc('tanggal_evaluasi');
         if ($request->user()->hasRole(Role::PURCHASING_STAFF)) {
@@ -24,7 +25,7 @@ class PurchasePlanController extends Controller
 
     public function show(Request $request, int $planId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::PURCHASING_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::PURCHASING_STAFF, Role::MANAGER);
         $plan = DB::table('purchase_plans')->where('id', $planId)->firstOrFail();
         if ($request->user()->hasRole(Role::PURCHASING_STAFF)) {
             abort_unless($plan->status === 'DISETUJUI', 403, 'Purchasing Staff hanya dapat melihat rencana pembelian yang telah disetujui Manager.');
@@ -37,7 +38,7 @@ class PurchasePlanController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
             'tanggal_evaluasi' => ['required', 'date'], 'periode_mulai' => ['required', 'date'],
             'periode_selesai' => ['required', 'date', 'after_or_equal:periode_mulai'],
@@ -68,7 +69,7 @@ class PurchasePlanController extends Controller
 
     public function approve(Request $request, int $planId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['tanggal_beli' => ['required', 'date', 'after_or_equal:today']]);
         $plan = DB::transaction(function () use ($request, $data, $planId) {
             $plan = DB::table('purchase_plans')->where('id', $planId)->lockForUpdate()->firstOrFail();
@@ -105,7 +106,7 @@ class PurchasePlanController extends Controller
 
     public function reject(Request $request, int $planId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['alasan' => ['required', 'string', 'min:3', 'max:2000']]);
         $plan = DB::transaction(function () use ($request, $data, $planId) {
             $plan = DB::table('purchase_plans')->where('id', $planId)->lockForUpdate()->firstOrFail();
@@ -131,7 +132,7 @@ class PurchasePlanController extends Controller
 
     public function changePurchaseDate(Request $request, int $planId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['tanggal_beli' => ['required', 'date', 'after_or_equal:today']]);
         $plan = DB::table('purchase_plans')->where('id', $planId)->firstOrFail();
         abort_unless($plan->status === 'DISETUJUI', 422, 'Tanggal hanya dapat diubah pada purchase plan yang disetujui.');
@@ -142,16 +143,14 @@ class PurchasePlanController extends Controller
 
     public function withoutMajorRevision(Request $request, int $planId): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate(['batas_persen' => ['required', 'numeric', 'min:0']]);
         $recommendations = DB::table('purchase_recommendations')->where('purchase_plan_id', $planId)->get();
         abort_unless($recommendations->isNotEmpty(), 404, 'Purchase plan tidak memiliki rekomendasi.');
         $checks = $recommendations->map(function ($recommendation) use ($data) {
             $recommended = (float) $recommendation->jumlah_disarankan;
-            $approved = $recommendation->jumlah_disetujui;
-            $difference = $approved === null ? null : ($recommended == 0.0
-                ? ((float) $approved == 0.0 ? 0.0 : null)
-                : abs((float) $approved - $recommended) / $recommended * 100);
+            $approved = $recommendation->jumlah_disetujui === null ? null : (float) $recommendation->jumlah_disetujui;
+            $difference = PurchaseRecommendation::calculateRelativeDifference($recommended, $approved);
 
             return ['recommendation_id' => $recommendation->recommendation_id, 'selisih_relatif_persen' => $difference,
                 'tanpa_revisi_besar' => $difference !== null && $difference <= (float) $data['batas_persen']];
