@@ -3,6 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Requests\Waste\RecordWasteRequest;
+use App\Models\InventoryBatch;
+use App\Models\WasteRecord;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,29 +22,23 @@ class WasteRecordController extends Controller
             ->orderByDesc('tanggal')->paginate(30, ['waste_records.*', 'ingredients.nama_bahan', 'ingredients.satuan']));
     }
 
-    public function record(Request $request): JsonResponse
+    public function record(RecordWasteRequest $request): JsonResponse
     {
         $this->authorizeRoles($request, Role::KITCHEN_STAFF);
-        $data = $request->validate([
-            'waste_id' => ['required', 'string', 'size:16', 'regex:/^WST\d{13}$/', 'unique:waste_records,waste_id'],
-            'batch_id' => ['required', 'exists:inventory_batches,batch_id'], 'tanggal' => ['required', 'date'],
-            'jumlah_terbuang' => ['required', 'numeric', 'gt:0'], 'alasan' => ['required', 'string', 'max:255'],
+        $data = $request->validated();
+
+        $batch = InventoryBatch::query()->whereKey($data['batch_id'])->firstOrFail();
+        $waste = new WasteRecord($data + [
+            'ingredient_id' => $batch->ingredient_id,
+            'recorded_by' => $request->user()->id,
         ]);
 
-        $waste = DB::transaction(function () use ($data, $request) {
-            $batch = DB::table('inventory_batches')->where('batch_id', $data['batch_id'])->lockForUpdate()->firstOrFail();
-            if ((float) $batch->jumlah_stok < (float) $data['jumlah_terbuang']) {
-                throw ValidationException::withMessages(['jumlah_terbuang' => 'Jumlah limbah melebihi stok batch.']);
-            }
-            DB::table('inventory_batches')->where('batch_id', $batch->batch_id)->decrement('jumlah_stok', $data['jumlah_terbuang']);
-            DB::table('waste_records')->insert($data + [
-                'ingredient_id' => $batch->ingredient_id, 'recorded_by' => $request->user()->id,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
+        try {
+            $waste->catatWaste();
+        } catch (DomainException) {
+            throw ValidationException::withMessages(['jumlah_terbuang' => 'Jumlah limbah melebihi stok batch.']);
+        }
 
-            return DB::table('waste_records')->where('waste_id', $data['waste_id'])->first();
-        });
-
-        return response()->json($waste, 201);
+        return response()->json($waste->fresh(), 201);
     }
 }

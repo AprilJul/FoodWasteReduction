@@ -13,7 +13,7 @@ enum OrderStatus: string
     {
         return match ($this) {
             self::MENUNGGU => in_array($target, [self::DIPROSES, self::BATAL], true),
-            self::DIPROSES => in_array($target, [self::SELESAI, self::BATAL], true),
+            self::DIPROSES => $target === self::SELESAI,
             self::SELESAI, self::BATAL => false,
         };
     }

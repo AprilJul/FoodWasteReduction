@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Requests\SpecialDays\StoreSpecialDayRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,10 +17,10 @@ class SpecialDayController extends Controller
         return response()->json(DB::table('special_days')->orderBy('tanggal')->paginate(30));
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreSpecialDayRequest $request): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate(['tanggal' => ['required', 'date', 'unique:special_days,tanggal'], 'keterangan' => ['required', 'string', 'max:255']]);
+        $data = $request->validated();
         $id = DB::table('special_days')->insertGetId($data + ['created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(DB::table('special_days')->where('id', $id)->first(), 201);

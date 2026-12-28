@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Http\Requests\Ingredients\ReduceFefoStockRequest;
+use App\Http\Requests\Ingredients\StoreIngredientRequest;
+use App\Http\Requests\Ingredients\UpdateIngredientRequest;
+use App\Models\Ingredient;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,28 +21,19 @@ class IngredientController extends Controller
         return response()->json(DB::table('ingredients')->orderBy('nama_bahan')->paginate(20));
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreIngredientRequest $request): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate([
-            'ingredient_id' => ['required', 'string', 'size:6', 'regex:/^ING\d{3}$/', 'unique:ingredients,ingredient_id'],
-            'nama_bahan' => ['required', 'string', 'max:100'], 'satuan' => ['required', 'string', 'max:30'],
-            'umur_simpan_hari' => ['required', 'integer', 'min:1'], 'faktor_susut' => ['required', 'numeric', 'min:0'],
-            'ukuran_kemasan' => ['nullable', 'numeric', 'gt:0'],
-        ]);
+        $data = $request->validated();
         DB::table('ingredients')->insert($data + ['created_at' => now(), 'updated_at' => now()]);
 
         return response()->json(DB::table('ingredients')->where('ingredient_id', $data['ingredient_id'])->first(), 201);
     }
 
-    public function update(Request $request, string $ingredientId): JsonResponse
+    public function update(UpdateIngredientRequest $request, string $ingredientId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate([
-            'nama_bahan' => ['sometimes', 'required', 'string', 'max:100'], 'satuan' => ['sometimes', 'required', 'string', 'max:30'],
-            'umur_simpan_hari' => ['sometimes', 'required', 'integer', 'min:1'], 'faktor_susut' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'ukuran_kemasan' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
-        ]);
+        $data = $request->validated();
         $data['updated_at'] = now();
         $query = DB::table('ingredients')->where('ingredient_id', $ingredientId);
         abort_unless($query->exists(), 404);
@@ -50,40 +46,31 @@ class IngredientController extends Controller
     {
         $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::PURCHASING_STAFF, Role::MANAGER);
         $date = $request->date('tanggal_acuan')?->toDateString() ?? today()->toDateString();
-        $ingredient = DB::table('ingredients')->where('ingredient_id', $ingredientId)->firstOrFail();
-        $batches = DB::table('inventory_batches')->where('ingredient_id', $ingredientId)
-            ->whereDate('tanggal_kedaluwarsa', '>=', $date)->orderBy('tanggal_kedaluwarsa')->orderBy('tanggal_masuk')->get();
+        $ingredient = Ingredient::query()->findOrFail($ingredientId);
+        $batches = $ingredient->getBatchFefo($date);
 
-        return response()->json(['ingredient_id' => $ingredientId, 'stok_layak_pakai' => (float) $batches->sum('jumlah_stok'),
-            'satuan' => $ingredient->satuan, 'batches' => $batches]);
+        return response()->json([
+            'ingredient_id' => $ingredientId,
+            'stok_layak_pakai' => $ingredient->hitungStokLayakPakai($date),
+            'satuan' => $ingredient->satuan,
+            'batches' => $batches,
+        ]);
     }
 
-    public function reduceFefo(Request $request, string $ingredientId): JsonResponse
+    public function reduceFefo(ReduceFefoStockRequest $request, string $ingredientId): JsonResponse
     {
         $this->authorizeRoles($request, Role::KITCHEN_STAFF);
-        $data = $request->validate(['jumlah' => ['required', 'numeric', 'gt:0']]);
-        $result = DB::transaction(function () use ($ingredientId, $data) {
-            $remaining = (float) $data['jumlah'];
-            $batches = DB::table('inventory_batches')->where('ingredient_id', $ingredientId)
-                ->whereDate('tanggal_kedaluwarsa', '>=', today())->orderBy('tanggal_kedaluwarsa')
-                ->orderBy('tanggal_masuk')->lockForUpdate()->get();
-            if ((float) $batches->sum('jumlah_stok') + 0.00001 < $remaining) {
-                abort(422, 'Stok layak pakai tidak mencukupi.');
-            }
-            foreach ($batches as $batch) {
-                $take = min($remaining, (float) $batch->jumlah_stok);
-                if ($take > 0) {
-                    DB::table('inventory_batches')->where('batch_id', $batch->batch_id)->decrement('jumlah_stok', $take);
-                }
-                $remaining -= $take;
-                if ($remaining <= 0.00001) {
-                    break;
-                }
-            }
+        $data = $request->validated();
+        $ingredient = Ingredient::query()->findOrFail($ingredientId);
 
-            return DB::table('inventory_batches')->where('ingredient_id', $ingredientId)->orderBy('tanggal_kedaluwarsa')->get();
-        });
+        try {
+            $ingredient->kurangiStokFefo((float) $data['jumlah'], today());
+        } catch (DomainException $e) {
+            abort(422, $e->getMessage());
+        }
 
-        return response()->json(['batches' => $result]);
+        return response()->json([
+            'batches' => $ingredient->daftarBatch()->orderBy('tanggal_kedaluwarsa')->get(),
+        ]);
     }
 }
