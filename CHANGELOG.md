@@ -237,3 +237,4 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Changed
 
 - Extracted dashboard metric queries and dashboard data preparation from `DashboardController` into `DashboardMetricsService` (Issue #7). The controller now delegates data assembly and renders the Inertia page.
+- Applied Pint's required end-of-file formatting to both dashboard refactor PHP files after CI reported the style issue.
