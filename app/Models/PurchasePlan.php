@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -185,8 +185,8 @@ class PurchasePlan extends Model
     }
 
     /**
-     * @param array<string, mixed> $attributes
-     * @param array<int, string> $recommendationIds
+     * @param  array<string, mixed>  $attributes
+     * @param  array<int, string>  $recommendationIds
      */
     public static function buatDenganRekomendasi(array $attributes, array $recommendationIds, User $creator): self
     {

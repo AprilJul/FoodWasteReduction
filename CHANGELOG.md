@@ -244,3 +244,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Changed
 
 - Delegated purchase recommendation creation and approval updates, purchase plan creation and state transitions, revision evaluation, and purchase recording to the `PurchaseRecommendation`, `PurchasePlan`, and `Purchase` domain models (Issue #5). Controllers retain request validation, role authorization, and response formatting.
+
+## [0.10.3] - 2026-12-29
+
+### Fixed
+
+- Corrected Pint import ordering and PHPDoc alignment in the purchasing domain refactor files after CI reported style violations.
