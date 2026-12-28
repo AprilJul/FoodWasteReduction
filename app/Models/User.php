@@ -60,6 +60,17 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $current === $expected;
     }
 
+    public function hasAnyRole(Role|string ...$roles): bool
+    {
+        foreach ($roles as $role) {
+            if ($this->hasRole($role)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {

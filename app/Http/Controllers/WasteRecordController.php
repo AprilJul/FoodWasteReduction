@@ -12,7 +12,7 @@ class WasteRecordController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF) || $request->user()->hasRole(Role::MANAGER), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::MANAGER);
 
         return response()->json(DB::table('waste_records')->join('ingredients', 'ingredients.ingredient_id', '=', 'waste_records.ingredient_id')
             ->orderByDesc('tanggal')->paginate(30, ['waste_records.*', 'ingredients.nama_bahan', 'ingredients.satuan']));
@@ -20,7 +20,7 @@ class WasteRecordController extends Controller
 
     public function record(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasRole(Role::KITCHEN_STAFF), 403);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF);
         $data = $request->validate([
             'waste_id' => ['required', 'string', 'size:16', 'regex:/^WST\d{13}$/', 'unique:waste_records,waste_id'],
             'batch_id' => ['required', 'exists:inventory_batches,batch_id'], 'tanggal' => ['required', 'date'],

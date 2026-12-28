@@ -22,10 +22,8 @@ class EnsureUserHasRole
             abort(403, 'Anda tidak memiliki izin untuk mengakses sumber daya ini.');
         }
 
-        foreach ($roles as $role) {
-            if ($user->hasRole($role)) {
-                return $next($request);
-            }
+        if ($user->hasAnyRole(...$roles)) {
+            return $next($request);
         }
 
         if ($request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
