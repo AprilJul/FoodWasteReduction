@@ -298,3 +298,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Rendered the `NotificationsCard` panel on the `MANAGER` dashboard in `resources/js/pages/dashboard.tsx` when visiting `/dashboard?tab=notifications` (and when notifications exist on the default dashboard), enabling Managers to view operational notifications and mark them as read via `PATCH /api/notifications/{id}/read` (Issue #23).
 - Added a `Notifikasi` (`/dashboard?tab=notifications`) navigation item to the `MANAGER` sidebar in `resources/js/components/app-sidebar.tsx`.
 - Added a feature test in `tests/Feature/RoleBasedUxAndRbacTest.php` verifying Manager notification props on `/dashboard?tab=notifications` and recipient-scoped mark-as-read behavior.
+
+## [0.10.10] - 2026-12-31
+
+### Fixed
+
+- Added a dedicated `Laporan Operasional` (`FR-RPT-01`) view for `MANAGER` when opening `/dashboard?tab=reports` in `resources/js/pages/dashboard.tsx`, replacing the duplicate Dashboard render with period-over-period sales and food waste comparisons, tabular actual-vs-predicted sales breakdowns, expiring batch risk summaries, procurement recommendation summaries, and a printable report action (`Cetak Laporan`) (Issue #22).
