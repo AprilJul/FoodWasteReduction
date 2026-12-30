@@ -275,3 +275,12 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Changed
 
 - Updated `.github/workflows/tests.yml` to use `runs-on: ubuntu-22.04` instead of `ubuntu-latest` to avoid runner queue stalls on GitHub-hosted `ubuntu-24.04` pools.
+
+## [0.10.7] - 2026-12-31
+
+### Fixed
+
+- Fixed unreachable Master Bahan Baku tab and ingredient creation flow in `resources/js/pages/frs/inventory.tsx` caused by hardcoded `const isManager = false;` (Issue #25).
+- Enabled `MANAGER` access to `/inventory` in `routes/web.php` and `App\Enums\Role::allowedPagePaths()`, added `Master Bahan Baku` (`/inventory?tab=master`) to the Manager sidebar in `resources/js/components/app-sidebar.tsx`, and defaulted Managers to the `master` tab on `/inventory`.
+- Added ingredient editing (`PATCH /api/ingredients/{id}`) alongside creation (`POST /api/ingredients`) in `resources/js/pages/frs/inventory.tsx` with form `id`/`name` attributes.
+- Updated `tests/Feature/RoleBasedUxAndRbacTest.php` to verify Manager `/inventory` access, Master Ingredient create/update flows, and `403 Forbidden` enforcement for non-Manager roles.
