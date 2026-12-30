@@ -58,7 +58,7 @@ export function AppSidebar() {
                         icon: CalendarClock,
                     },
                     {
-                        title: 'Stok & Kadaluwarsa',
+                        title: 'Stok & Kedaluwarsa',
                         href: '/inventory',
                         icon: Boxes,
                     },

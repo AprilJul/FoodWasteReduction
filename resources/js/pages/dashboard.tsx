@@ -311,7 +311,7 @@ export default function Dashboard({
         return (
             <>
                 <Head title="Dashboard Kitchen" />
-                <main className="frs-page space-y-6 p-5 md:p-7">
+                <div className="frs-page space-y-6 p-5 md:p-7">
                     <PageHeading
                         title="Dashboard Kitchen"
                         description="Manajemen bahan, produksi, dan pencatatan food waste"
@@ -489,6 +489,8 @@ export default function Dashboard({
                                     <label className="frs-field-label sm:col-span-5">
                                         Menu / Bahan
                                         <select
+                                            id="dashboard-waste-batch"
+                                            name="batch_id"
                                             required
                                             className="frs-select"
                                             value={wasteBatchId}
@@ -517,6 +519,8 @@ export default function Dashboard({
                                     <label className="frs-field-label sm:col-span-3">
                                         Jumlah ({selectedBatch?.satuan ?? 'kg'})
                                         <Input
+                                            id="dashboard-waste-amount"
+                                            name="jumlah"
                                             required
                                             type="number"
                                             min="0.01"
@@ -533,6 +537,8 @@ export default function Dashboard({
                                     <label className="frs-field-label sm:col-span-4">
                                         Alasan
                                         <select
+                                            id="dashboard-waste-reason"
+                                            name="alasan"
                                             required
                                             className="frs-select"
                                             value={wasteReason}
@@ -558,6 +564,8 @@ export default function Dashboard({
                                         <label className="frs-field-label sm:col-span-12">
                                             Detail Alasan
                                             <Input
+                                                id="dashboard-waste-custom-reason"
+                                                name="detail_alasan"
                                                 required
                                                 maxLength={255}
                                                 placeholder="Tuliskan alasan pencatatan waste..."
@@ -605,7 +613,7 @@ export default function Dashboard({
                             </div>
                         </form>
                     </section>
-                </main>
+                </div>
             </>
         );
     }
@@ -621,7 +629,7 @@ export default function Dashboard({
         return (
             <>
                 <Head title="Dashboard Purchasing" />
-                <main className="frs-page space-y-6 p-5 md:p-7">
+                <div className="frs-page space-y-6 p-5 md:p-7">
                     <PageHeading
                         title="Dashboard Purchasing"
                         description="Rencana pembelian bahan baku berdasarkan prediksi kebutuhan"
@@ -692,6 +700,8 @@ export default function Dashboard({
                                     <tr>
                                         <th className="w-12 px-5 py-3">
                                             <input
+                                                id="dashboard-select-all-recs"
+                                                name="select_all_recommendations"
                                                 type="checkbox"
                                                 aria-label="Pilih semua rekomendasi"
                                                 checked={
@@ -749,6 +759,8 @@ export default function Dashboard({
                                             >
                                                 <td className="px-5 py-3.5">
                                                     <input
+                                                        id={`dashboard-rec-${item.recommendation_id}`}
+                                                        name="recommendation_ids[]"
                                                         type="checkbox"
                                                         checked={checked}
                                                         onChange={() =>
@@ -869,7 +881,7 @@ export default function Dashboard({
                             onMarkRead={markNotificationRead}
                         />
                     )}
-                </main>
+                </div>
             </>
         );
     }
@@ -881,7 +893,7 @@ export default function Dashboard({
         return (
             <>
                 <Head title="Laporan Penjualan Kasir" />
-                <main className="frs-page space-y-6 p-5 md:p-7">
+                <div className="frs-page space-y-6 p-5 md:p-7">
                     <PageHeading
                         title="Laporan Penjualan"
                         description="Ringkasan transaksi harian dan akses cepat ke Kasir (Point of Sale)"
@@ -946,7 +958,7 @@ export default function Dashboard({
                         </div>
                         <PredictionChart data={chartSeries} />
                     </section>
-                </main>
+                </div>
             </>
         );
     }
@@ -966,13 +978,15 @@ export default function Dashboard({
     return (
         <>
             <Head title="Dashboard Manager" />
-            <main className="frs-page space-y-6 p-5 md:p-7">
+            <div className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
                     title="Dashboard Manager"
                     description="Ringkasan operasional dan performa pengurangan food waste"
                     action={
                         <>
                             <select
+                                id="dashboard-period-mode"
+                                name="period_mode"
                                 aria-label="Pilih periode"
                                 value={periodMode}
                                 onChange={(e) =>
@@ -1116,6 +1130,8 @@ export default function Dashboard({
                                             </p>
                                         </div>
                                         <select
+                                            id={`dashboard-user-role-${u.id}`}
+                                            name={`user_role_${u.id}`}
                                             aria-label={`Role untuk ${u.name}`}
                                             value={u.role}
                                             onChange={(e) =>
@@ -1320,7 +1336,7 @@ export default function Dashboard({
                         </div>
                     </article>
                 </section>
-            </main>
+            </div>
         </>
     );
 }
