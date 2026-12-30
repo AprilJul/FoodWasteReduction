@@ -12,6 +12,8 @@ import {
     Trash2,
     TrendingUp,
     Truck,
+    Users,
+    UtensilsCrossed,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -121,6 +123,16 @@ export function AppSidebar() {
                           title: 'Master Bahan Baku',
                           href: '/inventory?tab=master',
                           icon: Boxes,
+                      },
+                      {
+                          title: 'Menu & Resep',
+                          href: '/menus',
+                          icon: UtensilsCrossed,
+                      },
+                      {
+                          title: 'Manajemen Pengguna',
+                          href: '/dashboard?tab=users',
+                          icon: Users,
                       },
                   ];
 
