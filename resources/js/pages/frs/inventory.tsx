@@ -410,7 +410,13 @@ export default function InventoryPage() {
                 {/* TAB 1: INVENTORI BAHAN & BATCH FEFO                    */}
                 {/* ====================================================== */}
                 {activeTab === 'stock' && (
-                    <section className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.75fr)]">
+                    <section
+                        className={
+                            canRecordBatch
+                                ? 'grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.75fr)]'
+                                : 'grid gap-6'
+                        }
+                    >
                         <div className="frs-panel overflow-hidden">
                             <div className="border-b border-[#edf1ec] px-5 py-4">
                                 <h2 className="text-base font-bold text-[#17241b]">
