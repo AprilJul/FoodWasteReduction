@@ -290,3 +290,11 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Fixed
 
 - Added missing `Menu & Resep` (`/menus`) and `Manajemen Pengguna` (`/dashboard?tab=users`) navigation items to the `MANAGER` sidebar in `resources/js/components/app-sidebar.tsx` so both manager pages are directly reachable from the sidebar (Issue #24).
+
+## [0.10.9] - 2026-12-31
+
+### Fixed
+
+- Rendered the `NotificationsCard` panel on the `MANAGER` dashboard in `resources/js/pages/dashboard.tsx` when visiting `/dashboard?tab=notifications` (and when notifications exist on the default dashboard), enabling Managers to view operational notifications and mark them as read via `PATCH /api/notifications/{id}/read` (Issue #23).
+- Added a `Notifikasi` (`/dashboard?tab=notifications`) navigation item to the `MANAGER` sidebar in `resources/js/components/app-sidebar.tsx`.
+- Added a feature test in `tests/Feature/RoleBasedUxAndRbacTest.php` verifying Manager notification props on `/dashboard?tab=notifications` and recipient-scoped mark-as-read behavior.

@@ -266,3 +266,43 @@ test('manager can create and update master ingredients while non-manager roles a
             ->assertForbidden();
     }
 });
+
+test('manager receives notifications on dashboard notifications tab and can mark them as read', function () {
+    $manager = makeRoleUser(Role::MANAGER);
+    $otherUser = makeRoleUser(Role::KASIR);
+
+    $notificationId = DB::table('user_notifications')->insertGetId([
+        'penerima_id' => $manager->id,
+        'pesan' => 'Rencana pembelian baru menunggu persetujuan Manager.',
+        'sudah_dibaca' => false,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($manager)
+        ->get('/dashboard?tab=notifications')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('dashboard')
+            ->has('notifications', 1)
+            ->where('notifications.0.id', $notificationId)
+            ->where('notifications.0.sudah_dibaca', false)
+        );
+
+    $this->actingAs($otherUser)
+        ->patchJson("/api/notifications/{$notificationId}/read")
+        ->assertNotFound();
+
+    $this->actingAs($manager)
+        ->patchJson("/api/notifications/{$notificationId}/read")
+        ->assertOk()
+        ->assertJson([
+            'id' => $notificationId,
+            'sudah_dibaca' => true,
+        ]);
+
+    $this->assertDatabaseHas('user_notifications', [
+        'id' => $notificationId,
+        'sudah_dibaca' => true,
+    ]);
+});
