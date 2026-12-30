@@ -311,3 +311,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 
 - Updated the Manager Dashboard `Lihat Inventori` CTA in `resources/js/pages/dashboard.tsx` to navigate directly to `/inventory?tab=stock` (read-only FEFO batch view) now that `MANAGER` has read-only stock access on `/inventory`, and expanded the batch table to full width when batch receiving is hidden for non-Purchasing roles in `resources/js/pages/frs/inventory.tsx` (Issue #21).
 - Added explicit assertions in `tests/Feature/RoleBasedUxAndRbacTest.php` confirming Manager access to `/inventory?tab=stock` and `GET /api/inventory-batches` while `POST /api/inventory-batches` remains `403 Forbidden`.
+
+## [0.10.12] - 2026-12-31
+
+### Fixed
+
+- Fixed HTML5 `min`/`step` validation conflict (`min="0.0001"` with `step="0.01"`) on the Food Waste quantity input in `resources/js/pages/frs/inventory.tsx` and the Purchase Order quantity input in `resources/js/pages/frs/purchasing.tsx` by setting `step="any"`, allowing normal decimal and integer quantities (e.g. `0.2`, `0.5`, `1`, `2.5`) to submit without browser validation errors (Issue #19).
