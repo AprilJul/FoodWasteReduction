@@ -269,3 +269,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Fixed spelling inconsistency in the Kitchen Staff sidebar (`resources/js/components/app-sidebar.tsx`) from `Stok & Kadaluwarsa` to the standard KBBI spelling `Stok & Kedaluwarsa`.
 - Removed nested `<main>` landmarks inside authenticated pages (`resources/js/pages/dashboard.tsx` and `resources/js/pages/frs/{forecasts,inventory,menus,orders,purchasing}.tsx`) so only the layout's `<SidebarInset>` `<main>` landmark is rendered per page.
 - Added `id` and `name` attributes to form fields in `resources/js/pages/dashboard.tsx` and `resources/js/pages/frs/forecasts.tsx` to resolve browser accessibility/autofill warnings.
+
+## [0.10.6] - 2026-12-31
+
+### Changed
+
+- Updated `.github/workflows/tests.yml` to use `runs-on: ubuntu-22.04` instead of `ubuntu-latest` to avoid runner queue stalls on GitHub-hosted `ubuntu-24.04` pools.
