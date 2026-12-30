@@ -259,3 +259,13 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Expanded `PurchaseScheduleController::CYCLE_LENGTH_DAYS` to cover all seven weekdays (`SENIN`, `SELASA`, `RABU`, `KAMIS`, `JUMAT`, `SABTU`, `MINGGU`), derived day validation from `Rule::in(array_keys(self::CYCLE_LENGTH_DAYS))`, and supported optional custom `panjang_siklus_hari` overrides (`1–31` days).
 - Updated the purchase schedule selector and subtitle in `resources/js/pages/frs/purchasing.tsx` so managers can choose any day of the week (`Senin` through `Minggu`).
 - Added feature tests in `tests/Feature/PurchaseScheduleTest.php` verifying creation and updates across all seven weekdays, custom cycle lengths, and HTTP `422` validation errors for invalid day names.
+
+## [0.10.5] - 2026-12-30
+
+### Fixed
+
+- Updated the default application title suffix from `- Laravel` to `- FRS` across `resources/js/app.tsx`, `resources/views/app.blade.php`, `config/app.php`, and `.env.example` (Issue #29).
+- Standardized mixed English/Indonesian UI copy to Indonesian across passkey authentication (`resources/js/components/passkey-verify.tsx`, `manage-passkeys.tsx`, `passkey-register.tsx`, `passkey-item.tsx`), the user dropdown menu (`resources/js/components/user-menu-content.tsx`), and settings pages (`resources/js/layouts/settings/layout.tsx`, `resources/js/pages/settings/profile.tsx`, `resources/js/pages/settings/security.tsx`, `resources/js/components/delete-user.tsx`).
+- Fixed spelling inconsistency in the Kitchen Staff sidebar (`resources/js/components/app-sidebar.tsx`) from `Stok & Kadaluwarsa` to the standard KBBI spelling `Stok & Kedaluwarsa`.
+- Removed nested `<main>` landmarks inside authenticated pages (`resources/js/pages/dashboard.tsx` and `resources/js/pages/frs/{forecasts,inventory,menus,orders,purchasing}.tsx`) so only the layout's `<SidebarInset>` `<main>` landmark is rendered per page.
+- Added `id` and `name` attributes to form fields in `resources/js/pages/dashboard.tsx` and `resources/js/pages/frs/forecasts.tsx` to resolve browser accessibility/autofill warnings.

@@ -275,7 +275,7 @@ export default function InventoryPage() {
                         : 'Inventori Bahan'
                 }
             />
-            <main className="frs-page space-y-6 p-5 md:p-7">
+            <div className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
                     title={
                         activeTab === 'waste'
@@ -890,7 +890,7 @@ export default function InventoryPage() {
                         </form>
                     </section>
                 )}
-            </main>
+            </div>
         </>
     );
 }

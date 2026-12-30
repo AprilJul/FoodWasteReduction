@@ -442,7 +442,7 @@ export default function PurchasingPage() {
     return (
         <>
             <Head title="Purchase Plan & Pengadaan" />
-            <main className="frs-page space-y-6 p-5 md:p-7">
+            <div className="frs-page space-y-6 p-5 md:p-7">
                 {/* Header matching Reference Panel 5 */}
                 <PageHeading
                     title="Purchase Plan"
@@ -1398,7 +1398,7 @@ export default function PurchasingPage() {
                         </div>
                     </section>
                 )}
-            </main>
+            </div>
         </>
     );
 }

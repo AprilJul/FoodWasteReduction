@@ -186,7 +186,7 @@ export default function MenusPage() {
     return (
         <>
             <Head title="Resep & Menu" />
-            <main className="frs-page space-y-6 p-5 md:p-7">
+            <div className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
                     title="Resep & Menu"
                     description="Kelola katalog menu restoran beserta takaran bahan baku per porsi"
@@ -573,7 +573,7 @@ export default function MenusPage() {
                         )}
                     </aside>
                 </section>
-            </main>
+            </div>
         </>
     );
 }
