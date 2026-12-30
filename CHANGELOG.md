@@ -284,3 +284,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Enabled `MANAGER` access to `/inventory` in `routes/web.php` and `App\Enums\Role::allowedPagePaths()`, added `Master Bahan Baku` (`/inventory?tab=master`) to the Manager sidebar in `resources/js/components/app-sidebar.tsx`, and defaulted Managers to the `master` tab on `/inventory`.
 - Added ingredient editing (`PATCH /api/ingredients/{id}`) alongside creation (`POST /api/ingredients`) in `resources/js/pages/frs/inventory.tsx` with form `id`/`name` attributes.
 - Updated `tests/Feature/RoleBasedUxAndRbacTest.php` to verify Manager `/inventory` access, Master Ingredient create/update flows, and `403 Forbidden` enforcement for non-Manager roles.
+
+## [0.10.8] - 2026-12-31
+
+### Fixed
+
+- Added missing `Menu & Resep` (`/menus`) and `Manajemen Pengguna` (`/dashboard?tab=users`) navigation items to the `MANAGER` sidebar in `resources/js/components/app-sidebar.tsx` so both manager pages are directly reachable from the sidebar (Issue #24).
