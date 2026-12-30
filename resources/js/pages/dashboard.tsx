@@ -10,8 +10,10 @@ import {
     CalendarClock,
     CheckCircle2,
     ClipboardList,
+    FileBarChart2,
     Gauge,
     Leaf,
+    Printer,
     Save,
     Send,
     ShoppingCart,
@@ -974,6 +976,364 @@ export default function Dashboard({
         summary.wasteThisMonth,
         summary.wasteLastMonth,
     );
+
+    // ------------------------------------------------------------------
+    // ROLE 4: MANAGER — LAPORAN OPERASIONAL (?tab=reports)
+    // ------------------------------------------------------------------
+    if (queryTab === 'reports') {
+        const totalActualPortions = displayedChart.reduce(
+            (sum, row) => sum + Number(row.aktual),
+            0,
+        );
+        const totalPredictedPortions = displayedChart.reduce(
+            (sum, row) => sum + Number(row.prediksi),
+            0,
+        );
+        const totalRecommendationCost = recommendations.reduce(
+            (sum, item) => sum + Number(item.estimasi_biaya ?? 0),
+            0,
+        );
+
+        return (
+            <>
+                <Head title="Laporan Operasional" />
+                <div className="frs-page space-y-6 p-5 md:p-7">
+                    <PageHeading
+                        title="Laporan Operasional"
+                        description="Rekapitulasi penjualan, food waste, akurasi prediksi, dan risiko kedaluwarsa bahan"
+                        action={
+                            <>
+                                <select
+                                    id="report-period-mode"
+                                    name="report_period_mode"
+                                    aria-label="Pilih periode laporan"
+                                    value={periodMode}
+                                    onChange={(e) =>
+                                        setPeriodMode(
+                                            e.target.value as
+                                                | 'bulanan'
+                                                | 'mingguan',
+                                        )
+                                    }
+                                    className="frs-select-compact print:hidden"
+                                >
+                                    <option value="bulanan">
+                                        Periode: 14 Hari Terakhir
+                                    </option>
+                                    <option value="mingguan">
+                                        Periode: 7 Hari Terakhir
+                                    </option>
+                                </select>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => window.print()}
+                                    className="h-10 rounded-xl border-[#dce4da] bg-white px-4 text-xs font-semibold text-[#1f5a37] hover:bg-[#edf3eb] print:hidden"
+                                >
+                                    <Printer className="size-3.5" />
+                                    Cetak Laporan
+                                </Button>
+                                <Link
+                                    href={dashboard()}
+                                    className="inline-flex h-10 items-center rounded-xl border border-[#dce4da] bg-white px-3.5 text-xs font-semibold text-[#2a3b30] hover:bg-[#f4f7f3] print:hidden"
+                                >
+                                    Kembali ke Dashboard
+                                </Link>
+                            </>
+                        }
+                    />
+
+                    {/* Ringkasan Eksekutif Perbandingan Periode */}
+                    <section className="frs-panel overflow-hidden">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf1ec] px-5 py-4">
+                            <div className="flex items-center gap-2.5">
+                                <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f4e7] text-[#1f5a37]">
+                                    <FileBarChart2 className="size-4" />
+                                </span>
+                                <div>
+                                    <h2 className="text-base font-bold text-[#17241b]">
+                                        Ringkasan Performa ({monthLabel})
+                                    </h2>
+                                    <p className="text-xs text-[#647569]">
+                                        Perbandingan metrik operasional bulan
+                                        ini terhadap bulan sebelumnya
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[600px] text-left text-sm">
+                                <thead className="bg-[#f7f9f6] text-xs font-semibold text-[#5d6e63]">
+                                    <tr>
+                                        <th className="px-5 py-3">Indikator</th>
+                                        <th className="px-4 py-3 text-right">
+                                            Bulan Ini
+                                        </th>
+                                        <th className="px-4 py-3 text-right">
+                                            Bulan Lalu
+                                        </th>
+                                        <th className="px-5 py-3 text-right">
+                                            Perubahan / Status
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#edf1ec]">
+                                    <tr>
+                                        <td className="px-5 py-3.5 font-semibold text-[#17241b]">
+                                            Total Penjualan
+                                        </td>
+                                        <td className="px-4 py-3.5 text-right font-semibold text-[#17241b]">
+                                            {formatRupiah(
+                                                summary.salesThisMonth,
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3.5 text-right text-[#647569]">
+                                            {formatRupiah(
+                                                summary.salesLastMonth,
+                                            )}
+                                        </td>
+                                        <td className="px-5 py-3.5 text-right font-semibold text-[#1f5a37]">
+                                            {salesDelta !== null
+                                                ? `${salesDelta >= 0 ? '+' : ''}${formatIdNumber(salesDelta)}%`
+                                                : `${summary.ordersToday} pesanan hari ini`}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td className="px-5 py-3.5 font-semibold text-[#17241b]">
+                                            Total Food Waste
+                                        </td>
+                                        <td className="px-4 py-3.5 text-right font-semibold text-[#c94a38]">
+                                            {formatIdNumber(
+                                                summary.wasteThisMonth,
+                                            )}{' '}
+                                            kg
+                                        </td>
+                                        <td className="px-4 py-3.5 text-right text-[#647569]">
+                                            {formatIdNumber(
+                                                summary.wasteLastMonth,
+                                            )}{' '}
+                                            kg
+                                        </td>
+                                        <td className="px-5 py-3.5 text-right font-semibold text-[#4d5f53]">
+                                            {wasteDelta !== null
+                                                ? `${wasteDelta >= 0 ? '+' : ''}${formatIdNumber(wasteDelta)}%`
+                                                : `${formatIdNumber(summary.wasteToday)} kg hari ini`}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td className="px-5 py-3.5 font-semibold text-[#17241b]">
+                                            Waste Rate & Efisiensi Bahan
+                                        </td>
+                                        <td className="px-4 py-3.5 text-right font-semibold text-[#17241b]">
+                                            {formatIdNumber(
+                                                summary.wasteRate,
+                                                2,
+                                            )}
+                                            % waste
+                                        </td>
+                                        <td className="px-4 py-3.5 text-right text-[#647569]">
+                                            {formatIdNumber(summary.efficiency)}
+                                            % efisiensi
+                                        </td>
+                                        <td className="px-5 py-3.5 text-right text-xs font-semibold text-[#1f5a37]">
+                                            {summary.menus} menu aktif ·{' '}
+                                            {summary.ingredients} bahan ·{' '}
+                                            {summary.suppliers} supplier
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    {/* Rincian Tabel Aktual vs Prediksi */}
+                    <section className="frs-panel overflow-hidden">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf1ec] px-5 py-4">
+                            <div>
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Rincian Penjualan Aktual vs Prediksi
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    Total aktual{' '}
+                                    {formatIdNumber(totalActualPortions)} porsi
+                                    · Total prediksi{' '}
+                                    {formatIdNumber(totalPredictedPortions)}{' '}
+                                    porsi
+                                </p>
+                            </div>
+                            <Link
+                                href="/forecasts"
+                                className="text-xs font-semibold text-[#1f5a37] hover:underline print:hidden"
+                            >
+                                Buka Halaman Prediksi →
+                            </Link>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[540px] text-left text-sm">
+                                <thead className="bg-[#f7f9f6] text-xs font-semibold text-[#5d6e63]">
+                                    <tr>
+                                        <th className="px-5 py-3">Tanggal</th>
+                                        <th className="px-4 py-3 text-right">
+                                            Aktual (Porsi)
+                                        </th>
+                                        <th className="px-4 py-3 text-right">
+                                            Prediksi (Porsi)
+                                        </th>
+                                        <th className="px-5 py-3 text-right">
+                                            Selisih
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#edf1ec]">
+                                    {displayedChart.map((point) => {
+                                        const diff =
+                                            Number(point.aktual) -
+                                            Number(point.prediksi);
+                                        return (
+                                            <tr key={point.date}>
+                                                <td className="px-5 py-3 font-medium text-[#17241b]">
+                                                    {point.label} ({point.date})
+                                                </td>
+                                                <td className="px-4 py-3 text-right font-semibold text-[#17241b]">
+                                                    {formatIdNumber(
+                                                        point.aktual,
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-3 text-right text-[#647569]">
+                                                    {formatIdNumber(
+                                                        point.prediksi,
+                                                    )}
+                                                </td>
+                                                <td
+                                                    className={`px-5 py-3 text-right font-semibold ${
+                                                        diff >= 0
+                                                            ? 'text-[#1f5a37]'
+                                                            : 'text-[#c94a38]'
+                                                    }`}
+                                                >
+                                                    {diff >= 0 ? '+' : ''}
+                                                    {formatIdNumber(diff)}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {displayedChart.length === 0 && (
+                                        <tr>
+                                            <td
+                                                colSpan={4}
+                                                className="px-5 py-8 text-center text-sm text-[#6b7c71]"
+                                            >
+                                                Belum ada data penjualan atau
+                                                prediksi pada periode ini.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    {/* Laporan Risiko Food Waste & Rekomendasi Pengadaan */}
+                    <section className="grid gap-5 xl:grid-cols-2">
+                        <article className="frs-panel overflow-hidden">
+                            <div className="flex items-center justify-between border-b border-[#edf1ec] px-5 py-4">
+                                <h3 className="text-sm font-bold text-[#17241b]">
+                                    Risiko Kedaluwarsa Bahan (7 Hari)
+                                </h3>
+                                <span className="text-xs font-semibold text-[#c93b2b]">
+                                    {expiringBatches.length} batch
+                                </span>
+                            </div>
+                            <div className="divide-y divide-[#edf1ec]">
+                                {expiringBatches.map((batch) => {
+                                    const days = daysUntil(
+                                        batch.tanggal_kedaluwarsa,
+                                    );
+                                    return (
+                                        <div
+                                            key={batch.batch_id}
+                                            className="flex items-center justify-between px-5 py-3 text-sm"
+                                        >
+                                            <div>
+                                                <p className="font-semibold text-[#17241b]">
+                                                    {batch.nama_bahan}
+                                                </p>
+                                                <p className="text-xs text-[#6f8075]">
+                                                    {batch.batch_id} · Sisa{' '}
+                                                    {formatIdNumber(
+                                                        batch.jumlah_stok,
+                                                    )}{' '}
+                                                    {batch.satuan}
+                                                </p>
+                                            </div>
+                                            <span className="rounded-full bg-[#fdeceb] px-3 py-1 text-xs font-semibold text-[#c93b2b]">
+                                                {formatIdDate(
+                                                    batch.tanggal_kedaluwarsa,
+                                                )}{' '}
+                                                ({Math.max(days, 0)} hr)
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                                {expiringBatches.length === 0 && (
+                                    <p className="px-5 py-7 text-center text-sm text-[#6b7c71]">
+                                        Tidak ada batch mendekati kedaluwarsa.
+                                    </p>
+                                )}
+                            </div>
+                        </article>
+
+                        <article className="frs-panel overflow-hidden">
+                            <div className="flex items-center justify-between border-b border-[#edf1ec] px-5 py-4">
+                                <h3 className="text-sm font-bold text-[#17241b]">
+                                    Ringkasan Rekomendasi Pengadaan
+                                </h3>
+                                <span className="text-xs font-semibold text-[#1f5a37]">
+                                    Est. {formatRupiah(totalRecommendationCost)}
+                                </span>
+                            </div>
+                            <div className="divide-y divide-[#edf1ec]">
+                                {recommendations.map((item) => (
+                                    <div
+                                        key={item.recommendation_id}
+                                        className="flex items-center justify-between px-5 py-3 text-sm"
+                                    >
+                                        <div>
+                                            <p className="font-semibold text-[#17241b]">
+                                                {item.nama_bahan}
+                                            </p>
+                                            <p className="text-xs text-[#6f8075]">
+                                                Stok layak:{' '}
+                                                {formatIdNumber(
+                                                    item.stok_layak_pakai,
+                                                )}{' '}
+                                                {item.satuan} · Evaluasi{' '}
+                                                {formatIdDate(
+                                                    item.tanggal_evaluasi,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <span className="rounded-full bg-[#e8f4e7] px-3 py-1 text-xs font-bold text-[#1f5a37]">
+                                            {formatIdNumber(
+                                                item.jumlah_disarankan,
+                                            )}{' '}
+                                            {item.satuan}
+                                        </span>
+                                    </div>
+                                ))}
+                                {recommendations.length === 0 && (
+                                    <p className="px-5 py-7 text-center text-sm text-[#6b7c71]">
+                                        Belum ada rekomendasi pengadaan.
+                                    </p>
+                                )}
+                            </div>
+                        </article>
+                    </section>
+                </div>
+            </>
+        );
+    }
 
     return (
         <>
