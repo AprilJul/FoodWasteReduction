@@ -138,7 +138,7 @@ export default function PurchasingPage() {
     const [supplierName, setSupplierName] = useState('');
     const [leadTime, setLeadTime] = useState('1');
     const [contact, setContact] = useState('');
-    const [day, setDay] = useState('MINGGU');
+    const [day, setDay] = useState('SENIN');
     const [selectedRecommendations, setSelectedRecommendations] = useState<
         string[]
     >([]);
@@ -1313,8 +1313,8 @@ export default function PurchasingPage() {
                                         Jadwal Tinjau Pembelian
                                     </h2>
                                     <p className="text-xs text-[#647569]">
-                                        Siklus evaluasi stok FRS (Minggu / Rabu
-                                        / Jumat)
+                                        Siklus evaluasi stok FRS (Senin –
+                                        Minggu)
                                     </p>
                                 </div>
                             </div>
@@ -1329,14 +1329,26 @@ export default function PurchasingPage() {
                                         value={day}
                                         onChange={(e) => setDay(e.target.value)}
                                     >
-                                        <option value="MINGGU">
-                                            Minggu · siklus 3 hari
+                                        <option value="SENIN">
+                                            Senin · siklus 2 hari
+                                        </option>
+                                        <option value="SELASA">
+                                            Selasa · siklus 2 hari
                                         </option>
                                         <option value="RABU">
                                             Rabu · siklus 2 hari
                                         </option>
+                                        <option value="KAMIS">
+                                            Kamis · siklus 2 hari
+                                        </option>
                                         <option value="JUMAT">
                                             Jumat · siklus 2 hari
+                                        </option>
+                                        <option value="SABTU">
+                                            Sabtu · siklus 2 hari
+                                        </option>
+                                        <option value="MINGGU">
+                                            Minggu · siklus 3 hari
                                         </option>
                                     </select>
                                     <Button

@@ -250,3 +250,12 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Fixed
 
 - Corrected Pint import ordering and PHPDoc alignment in the purchasing domain refactor files after CI reported style violations.
+
+## [0.10.4] - 2026-12-30
+
+### Fixed
+
+- Fixed hardcoded purchase schedule day validation in `app/Http/Controllers/PurchaseScheduleController.php` (`store()` and `update()`) that previously only allowed `MINGGU`, `RABU`, and `JUMAT`, violating PRD **FR-REC-03** (Issue #30).
+- Expanded `PurchaseScheduleController::CYCLE_LENGTH_DAYS` to cover all seven weekdays (`SENIN`, `SELASA`, `RABU`, `KAMIS`, `JUMAT`, `SABTU`, `MINGGU`), derived day validation from `Rule::in(array_keys(self::CYCLE_LENGTH_DAYS))`, and supported optional custom `panjang_siklus_hari` overrides (`1–31` days).
+- Updated the purchase schedule selector and subtitle in `resources/js/pages/frs/purchasing.tsx` so managers can choose any day of the week (`Senin` through `Minggu`).
+- Added feature tests in `tests/Feature/PurchaseScheduleTest.php` verifying creation and updates across all seven weekdays, custom cycle lengths, and HTTP `422` validation errors for invalid day names.
