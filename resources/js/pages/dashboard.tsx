@@ -1616,7 +1616,7 @@ export default function Dashboard({
                                 Bahan Hampir Kedaluwarsa (7 Hari)
                             </h3>
                             <Link
-                                href="/inventory"
+                                href="/inventory?tab=stock"
                                 className="text-xs font-semibold text-[#1f5a37] hover:underline"
                             >
                                 Lihat Inventori

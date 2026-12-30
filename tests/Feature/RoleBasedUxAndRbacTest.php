@@ -19,6 +19,8 @@ test('manager can access allowed pages and is redirected from operational pages 
     $this->actingAs($manager)->get('/forecasts')->assertOk();
     $this->actingAs($manager)->get('/purchasing')->assertOk();
     $this->actingAs($manager)->get('/inventory')->assertOk();
+    $this->actingAs($manager)->get('/inventory?tab=stock')->assertOk();
+    $this->actingAs($manager)->getJson('/api/inventory-batches')->assertOk();
     $this->actingAs($manager)->get('/menus')->assertOk();
 
     // After visiting /menus (allowed), trying /orders redirects back to /menus

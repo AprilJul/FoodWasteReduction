@@ -304,3 +304,10 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Fixed
 
 - Added a dedicated `Laporan Operasional` (`FR-RPT-01`) view for `MANAGER` when opening `/dashboard?tab=reports` in `resources/js/pages/dashboard.tsx`, replacing the duplicate Dashboard render with period-over-period sales and food waste comparisons, tabular actual-vs-predicted sales breakdowns, expiring batch risk summaries, procurement recommendation summaries, and a printable report action (`Cetak Laporan`) (Issue #22).
+
+## [0.10.11] - 2026-12-31
+
+### Fixed
+
+- Updated the Manager Dashboard `Lihat Inventori` CTA in `resources/js/pages/dashboard.tsx` to navigate directly to `/inventory?tab=stock` (read-only FEFO batch view) now that `MANAGER` has read-only stock access on `/inventory`, and expanded the batch table to full width when batch receiving is hidden for non-Purchasing roles in `resources/js/pages/frs/inventory.tsx` (Issue #21).
+- Added explicit assertions in `tests/Feature/RoleBasedUxAndRbacTest.php` confirming Manager access to `/inventory?tab=stock` and `GET /api/inventory-batches` while `POST /api/inventory-batches` remains `403 Forbidden`.
