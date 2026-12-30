@@ -756,9 +756,11 @@ export default function InventoryPage() {
                                 <label className="frs-field-label">
                                     Jumlah (kg / satuan)
                                     <Input
+                                        id="waste-quantity"
+                                        name="jumlah_terbuang"
                                         required
                                         min="0.0001"
-                                        step="0.01"
+                                        step="any"
                                         type="number"
                                         placeholder="0,0"
                                         value={wasteQuantity}

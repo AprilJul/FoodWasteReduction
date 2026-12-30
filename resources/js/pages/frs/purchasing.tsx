@@ -1136,9 +1136,11 @@ export default function PurchasingPage() {
                                     <label className="frs-field-label">
                                         Jumlah
                                         <Input
+                                            id="purchase-quantity"
+                                            name="jumlah"
                                             required
                                             min="0.0001"
-                                            step="0.01"
+                                            step="any"
                                             type="number"
                                             value={quantity}
                                             onChange={(e) =>
