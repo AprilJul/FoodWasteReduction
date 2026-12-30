@@ -1016,6 +1016,14 @@ export default function Dashboard({
                 <Notice message={notice} />
                 <Notice message={error} tone="error" />
 
+                {/* Manager Notifications (prominent when opened via ?tab=notifications) */}
+                {queryTab === 'notifications' && (
+                    <NotificationsCard
+                        items={notifications}
+                        onMarkRead={markNotificationRead}
+                    />
+                )}
+
                 <PasswordResetRequestsPanel
                     onFeedback={(msg, tone) => {
                         if (tone === 'error') {
@@ -1336,6 +1344,13 @@ export default function Dashboard({
                         </div>
                     </article>
                 </section>
+                {/* Manager Notifications summary on default dashboard when notifications exist */}
+                {queryTab !== 'notifications' && notifications.length > 0 && (
+                    <NotificationsCard
+                        items={notifications}
+                        onMarkRead={markNotificationRead}
+                    />
+                )}
             </div>
         </>
     );
