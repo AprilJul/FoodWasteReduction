@@ -117,6 +117,11 @@ export function AppSidebar() {
                           href: '/purchasing',
                           icon: ClipboardList,
                       },
+                      {
+                          title: 'Master Bahan Baku',
+                          href: '/inventory?tab=master',
+                          icon: Boxes,
+                      },
                   ];
 
     return (
