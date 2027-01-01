@@ -18,7 +18,7 @@ enum Role: string
     public function allowedPagePaths(): array
     {
         return match ($this) {
-            self::MANAGER => ['/dashboard', '/forecasts', '/purchasing', '/menus', '/settings/profile', '/settings/security'],
+            self::MANAGER => ['/dashboard', '/forecasts', '/purchasing', '/menus', '/inventory', '/settings/profile', '/settings/security'],
             self::KITCHEN_STAFF => ['/dashboard', '/orders', '/inventory', '/settings/profile', '/settings/security'],
             self::PURCHASING_STAFF => ['/dashboard', '/purchasing', '/inventory', '/settings/profile', '/settings/security'],
             self::KASIR => ['/dashboard', '/orders', '/settings/profile', '/settings/security'],

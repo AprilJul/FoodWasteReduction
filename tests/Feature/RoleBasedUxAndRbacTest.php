@@ -18,6 +18,9 @@ test('manager can access allowed pages and is redirected from operational pages 
     $this->actingAs($manager)->get('/dashboard')->assertOk();
     $this->actingAs($manager)->get('/forecasts')->assertOk();
     $this->actingAs($manager)->get('/purchasing')->assertOk();
+    $this->actingAs($manager)->get('/inventory')->assertOk();
+    $this->actingAs($manager)->get('/inventory?tab=stock')->assertOk();
+    $this->actingAs($manager)->getJson('/api/inventory-batches')->assertOk();
     $this->actingAs($manager)->get('/menus')->assertOk();
 
     // After visiting /menus (allowed), trying /orders redirects back to /menus
@@ -29,14 +32,14 @@ test('manager can access allowed pages and is redirected from operational pages 
     // With valid allowed previous URL -> redirects back to previous allowed page
     $this->actingAs($manager)
         ->from('/forecasts')
-        ->get('/inventory')
+        ->get('/orders')
         ->assertRedirect('/forecasts')
         ->assertSessionHas('error');
 
     // With disallowed previous URL -> falls back to dashboard (no loop)
     $this->actingAs($manager)
         ->from('/orders')
-        ->get('/inventory')
+        ->get('/orders')
         ->assertRedirect(route('dashboard'));
 });
 
@@ -208,4 +211,100 @@ test('cross-role purchase plan approval notifies purchasing staff and enforces a
             'tanggal_kedaluwarsa' => today()->addDays(5)->toDateString(),
         ])
         ->assertCreated();
+});
+
+test('manager can create and update master ingredients while non-manager roles are forbidden', function () {
+    $manager = makeRoleUser(Role::MANAGER);
+    $kitchen = makeRoleUser(Role::KITCHEN_STAFF);
+    $purchasing = makeRoleUser(Role::PURCHASING_STAFF);
+    $kasir = makeRoleUser(Role::KASIR);
+
+    $this->actingAs($manager)
+        ->postJson('/api/ingredients', [
+            'ingredient_id' => 'ING777',
+            'nama_bahan' => 'Bawang Merah',
+            'satuan' => 'kg',
+            'umur_simpan_hari' => 14,
+            'faktor_susut' => 0.05,
+        ])
+        ->assertCreated()
+        ->assertJson([
+            'ingredient_id' => 'ING777',
+            'nama_bahan' => 'Bawang Merah',
+            'satuan' => 'kg',
+            'umur_simpan_hari' => 14,
+        ]);
+
+    $this->actingAs($manager)
+        ->patchJson('/api/ingredients/ING777', [
+            'nama_bahan' => 'Bawang Merah Kupas',
+            'satuan' => 'gram',
+            'umur_simpan_hari' => 7,
+            'faktor_susut' => 0.1,
+        ])
+        ->assertOk()
+        ->assertJson([
+            'ingredient_id' => 'ING777',
+            'nama_bahan' => 'Bawang Merah Kupas',
+            'satuan' => 'gram',
+            'umur_simpan_hari' => 7,
+        ]);
+
+    foreach ([$kitchen, $purchasing, $kasir] as $nonManager) {
+        $this->actingAs($nonManager)
+            ->postJson('/api/ingredients', [
+                'ingredient_id' => 'ING778',
+                'nama_bahan' => 'Garam',
+                'satuan' => 'kg',
+                'umur_simpan_hari' => 30,
+                'faktor_susut' => 0,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($nonManager)
+            ->patchJson('/api/ingredients/ING777', [
+                'nama_bahan' => 'Unauthorized Edit',
+            ])
+            ->assertForbidden();
+    }
+});
+
+test('manager receives notifications on dashboard notifications tab and can mark them as read', function () {
+    $manager = makeRoleUser(Role::MANAGER);
+    $otherUser = makeRoleUser(Role::KASIR);
+
+    $notificationId = DB::table('user_notifications')->insertGetId([
+        'penerima_id' => $manager->id,
+        'pesan' => 'Rencana pembelian baru menunggu persetujuan Manager.',
+        'sudah_dibaca' => false,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->actingAs($manager)
+        ->get('/dashboard?tab=notifications')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('dashboard')
+            ->has('notifications', 1)
+            ->where('notifications.0.id', $notificationId)
+            ->where('notifications.0.sudah_dibaca', false)
+        );
+
+    $this->actingAs($otherUser)
+        ->patchJson("/api/notifications/{$notificationId}/read")
+        ->assertNotFound();
+
+    $this->actingAs($manager)
+        ->patchJson("/api/notifications/{$notificationId}/read")
+        ->assertOk()
+        ->assertJson([
+            'id' => $notificationId,
+            'sudah_dibaca' => true,
+        ]);
+
+    $this->assertDatabaseHas('user_notifications', [
+        'id' => $notificationId,
+        'sudah_dibaca' => true,
+    ]);
 });

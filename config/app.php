@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'FRS'),
 
     'frs_demo_password' => env('FRS_DEMO_PASSWORD', 'FoodWasteDemo2026!'),
 

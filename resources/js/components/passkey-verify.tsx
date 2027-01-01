@@ -53,8 +53,8 @@ export default function PasskeyVerify({
                 >
                     {isLoading ? <Spinner /> : <KeyRound className="h-4 w-4" />}
                     {isLoading
-                        ? (loadingLabel ?? 'Authenticating...')
-                        : (label ?? 'Sign in with a passkey')}
+                        ? (loadingLabel ?? 'Memverifikasi...')
+                        : (label ?? 'Masuk dengan passkey')}
                 </Button>
                 {error && (
                     <InputError message={error} className="text-center" />
@@ -73,7 +73,7 @@ export default function PasskeyVerify({
                                 : 'bg-background px-2 text-muted-foreground'
                         }
                     >
-                        {separator ?? 'Or continue with email'}
+                        {separator ?? 'Atau lanjutkan dengan email'}
                     </span>
                 </div>
             </div>

@@ -124,7 +124,7 @@ export default function ForecastsPage() {
     return (
         <>
             <Head title="Prediksi Menu" />
-            <main className="frs-page space-y-6 p-5 md:p-7">
+            <div className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
                     title="Prediksi Menu"
                     description="Hitung proyeksi porsi penjualan berbasis Machine Learning (Exponential Smoothing) dan konversi kebutuhan bahan baku"
@@ -157,6 +157,8 @@ export default function ForecastsPage() {
                             <label className="frs-field-label sm:col-span-3">
                                 Menu Restoran
                                 <select
+                                    id="forecast-menu-id"
+                                    name="menu_id"
                                     required
                                     className="frs-select"
                                     value={menuId}
@@ -176,6 +178,8 @@ export default function ForecastsPage() {
                             <label className="frs-field-label">
                                 Tanggal Target
                                 <Input
+                                    id="forecast-target-date"
+                                    name="tanggal_prediksi"
                                     required
                                     type="date"
                                     min={new Date().toISOString().slice(0, 10)}
@@ -189,6 +193,8 @@ export default function ForecastsPage() {
                             <label className="frs-field-label">
                                 Parameter Alpha (0–1)
                                 <Input
+                                    id="forecast-alpha"
+                                    name="alpha"
                                     required
                                     min="0.01"
                                     max="1"
@@ -360,6 +366,8 @@ export default function ForecastsPage() {
                             <label className="frs-field-label">
                                 Porsi Terjual Aktual
                                 <Input
+                                    id="forecast-actual-portions"
+                                    name="actual_portions"
                                     required
                                     min="1"
                                     step="1"
@@ -391,7 +399,7 @@ export default function ForecastsPage() {
                         </form>
                     </section>
                 )}
-            </main>
+            </div>
         </>
     );
 }
