@@ -40,7 +40,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::inertia('menus', 'frs/menus')->middleware('role:MANAGER')->name('menus');
     Route::inertia('orders', 'frs/orders')->middleware('role:KASIR,KITCHEN_STAFF')->name('orders');
-    Route::inertia('inventory', 'frs/inventory')->middleware('role:KITCHEN_STAFF,PURCHASING_STAFF')->name('inventory');
+    Route::inertia('inventory', 'frs/inventory')->middleware('role:MANAGER,KITCHEN_STAFF,PURCHASING_STAFF')->name('inventory');
     Route::inertia('purchasing', 'frs/purchasing')->middleware('role:MANAGER,PURCHASING_STAFF')->name('purchasing');
     Route::inertia('forecasts', 'frs/forecasts')->middleware('role:MANAGER')->name('forecasts');
 

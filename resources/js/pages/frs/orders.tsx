@@ -333,7 +333,7 @@ export default function OrdersPage() {
                           : 'Riwayat Transaksi'
                 }
             />
-            <main className="frs-page space-y-5 p-5 md:p-7">
+            <div className="frs-page space-y-5 p-5 md:p-7">
                 {/* Header matching Panel 3 */}
                 <PageHeading
                     title={
@@ -953,7 +953,7 @@ export default function OrdersPage() {
                         </aside>
                     </section>
                 )}
-            </main>
+            </div>
         </>
     );
 }

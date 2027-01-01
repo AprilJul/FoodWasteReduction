@@ -70,7 +70,7 @@ const WASTE_REASONS = [
 export default function InventoryPage() {
     const page = usePage();
     const { auth } = page.props;
-    const isManager = false;
+    const isManager = auth.user.role === 'MANAGER';
     const canRecordBatch = auth.user.role === 'PURCHASING_STAFF';
     const canRecordWaste = auth.user.role === 'KITCHEN_STAFF';
 
@@ -80,18 +80,28 @@ export default function InventoryPage() {
     }, [page.url]);
 
     const [activeTab, setActiveTab] = useState<'stock' | 'waste' | 'master'>(
-        () => (urlTab === 'waste' && canRecordWaste ? 'waste' : 'stock'),
+        () => {
+            if (urlTab === 'waste' && canRecordWaste) return 'waste';
+            if (urlTab === 'master' && isManager) return 'master';
+            if (isManager && urlTab !== 'stock') return 'master';
+            return 'stock';
+        },
     );
 
     useEffect(() => {
         if (urlTab === 'waste' && canRecordWaste) setActiveTab('waste');
+        else if (urlTab === 'master' && isManager) setActiveTab('master');
+        else if (isManager && urlTab !== 'stock') setActiveTab('master');
         else setActiveTab('stock');
-    }, [urlTab, canRecordWaste]);
+    }, [urlTab, canRecordWaste, isManager]);
 
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
     const [batches, setBatches] = useState<Batch[]>([]);
     const [wasteRecords, setWasteRecords] = useState<WasteRecord[]>([]);
 
+    const [editingIngredientId, setEditingIngredientId] = useState<
+        string | null
+    >(null);
     const [name, setName] = useState('');
     const [unit, setUnit] = useState('kg');
     const [shelfLife, setShelfLife] = useState('7');
@@ -177,24 +187,56 @@ export default function InventoryPage() {
         [wasteRecords],
     );
 
-    async function createIngredient(event: FormEvent<HTMLFormElement>) {
+    function startEditIngredient(ingredient: Ingredient) {
+        setEditingIngredientId(ingredient.ingredient_id);
+        setName(ingredient.nama_bahan);
+        setUnit(ingredient.satuan);
+        setShelfLife(String(ingredient.umur_simpan_hari));
+        setShrink(String(Number(ingredient.faktor_susut)));
+        setError('');
+        setMessage('');
+    }
+
+    function cancelEditIngredient() {
+        setEditingIngredientId(null);
+        setName('');
+        setUnit('kg');
+        setShelfLife('7');
+        setShrink('0');
+    }
+
+    async function saveIngredient(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setBusy(true);
         setError('');
         setMessage('');
         try {
-            await frsApi('/api/ingredients', {
-                method: 'POST',
-                body: JSON.stringify({
-                    ingredient_id: newFrsId('ING', false),
-                    nama_bahan: name,
-                    satuan: unit,
-                    umur_simpan_hari: Number(shelfLife),
-                    faktor_susut: Number(shrink),
-                }),
-            });
-            setName('');
-            setMessage('Master bahan baku berhasil ditambahkan.');
+            if (editingIngredientId) {
+                await frsApi(`/api/ingredients/${editingIngredientId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        nama_bahan: name,
+                        satuan: unit,
+                        umur_simpan_hari: Number(shelfLife),
+                        faktor_susut: Number(shrink),
+                    }),
+                });
+                cancelEditIngredient();
+                setMessage('Master bahan baku berhasil diperbarui.');
+            } else {
+                await frsApi('/api/ingredients', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        ingredient_id: newFrsId('ING', false),
+                        nama_bahan: name,
+                        satuan: unit,
+                        umur_simpan_hari: Number(shelfLife),
+                        faktor_susut: Number(shrink),
+                    }),
+                });
+                setName('');
+                setMessage('Master bahan baku berhasil ditambahkan.');
+            }
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -272,15 +314,19 @@ export default function InventoryPage() {
                 title={
                     activeTab === 'waste'
                         ? 'Pencatatan Food Waste'
-                        : 'Inventori Bahan'
+                        : activeTab === 'master'
+                          ? 'Master Bahan Baku'
+                          : 'Inventori Bahan'
                 }
             />
-            <main className="frs-page space-y-6 p-5 md:p-7">
+            <div className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
                     title={
                         activeTab === 'waste'
                             ? 'Pencatatan Food Waste'
-                            : 'Inventori Bahan'
+                            : activeTab === 'master'
+                              ? 'Master Bahan Baku'
+                              : 'Inventori Bahan'
                     }
                     description="Manajemen stok bahan per batch FEFO, pemantauan kedaluwarsa, dan pencatatan food waste"
                     action={
@@ -364,7 +410,13 @@ export default function InventoryPage() {
                 {/* TAB 1: INVENTORI BAHAN & BATCH FEFO                    */}
                 {/* ====================================================== */}
                 {activeTab === 'stock' && (
-                    <section className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.75fr)]">
+                    <section
+                        className={
+                            canRecordBatch
+                                ? 'grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.75fr)]'
+                                : 'grid gap-6'
+                        }
+                    >
                         <div className="frs-panel overflow-hidden">
                             <div className="border-b border-[#edf1ec] px-5 py-4">
                                 <h2 className="text-base font-bold text-[#17241b]">
@@ -704,9 +756,11 @@ export default function InventoryPage() {
                                 <label className="frs-field-label">
                                     Jumlah (kg / satuan)
                                     <Input
+                                        id="waste-quantity"
+                                        name="jumlah_terbuang"
                                         required
                                         min="0.0001"
-                                        step="0.01"
+                                        step="any"
                                         type="number"
                                         placeholder="0,0"
                                         value={wasteQuantity}
@@ -809,10 +863,23 @@ export default function InventoryPage() {
                                                     </p>
                                                 </div>
                                             </div>
-                                            <span className="rounded-full bg-[#edf3eb] px-3 py-1 text-xs font-semibold text-[#235838]">
-                                                Umur simpan{' '}
-                                                {ing.umur_simpan_hari} hari
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <span className="rounded-full bg-[#edf3eb] px-3 py-1 text-xs font-semibold text-[#235838]">
+                                                    Umur simpan{' '}
+                                                    {ing.umur_simpan_hari} hari
+                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        startEditIngredient(ing)
+                                                    }
+                                                    className="h-8 rounded-lg border-[#dce4da] px-3 text-xs font-semibold text-[#1f5a37] hover:bg-[#edf3eb]"
+                                                >
+                                                    Ubah
+                                                </Button>
+                                            </div>
                                         </div>
                                     );
                                 })}
@@ -820,20 +887,26 @@ export default function InventoryPage() {
                         </div>
 
                         <form
-                            onSubmit={createIngredient}
+                            onSubmit={saveIngredient}
                             className="frs-panel h-fit space-y-4 p-5"
                         >
                             <div>
                                 <h2 className="text-base font-bold text-[#17241b]">
-                                    Tambah Bahan Baku
+                                    {editingIngredientId
+                                        ? `Ubah Bahan Baku (${editingIngredientId})`
+                                        : 'Tambah Bahan Baku'}
                                 </h2>
                                 <p className="text-xs text-[#647569]">
-                                    ID ING dibuat otomatis oleh sistem
+                                    {editingIngredientId
+                                        ? 'Perbarui detail master bahan baku yang dipilih'
+                                        : 'ID ING dibuat otomatis oleh sistem'}
                                 </p>
                             </div>
                             <label className="frs-field-label">
                                 Nama Bahan
                                 <Input
+                                    id="master-ingredient-name"
+                                    name="nama_bahan"
                                     required
                                     maxLength={100}
                                     value={name}
@@ -846,6 +919,8 @@ export default function InventoryPage() {
                                 <label className="frs-field-label">
                                     Satuan
                                     <Input
+                                        id="master-ingredient-unit"
+                                        name="satuan"
                                         required
                                         value={unit}
                                         onChange={(e) =>
@@ -857,6 +932,8 @@ export default function InventoryPage() {
                                 <label className="frs-field-label">
                                     Umur Simpan (hari)
                                     <Input
+                                        id="master-ingredient-shelf-life"
+                                        name="umur_simpan_hari"
                                         required
                                         min="1"
                                         type="number"
@@ -871,6 +948,8 @@ export default function InventoryPage() {
                             <label className="frs-field-label">
                                 Faktor Susut (0.00 – 1.00)
                                 <Input
+                                    id="master-ingredient-shrink"
+                                    name="faktor_susut"
                                     required
                                     min="0"
                                     step="0.01"
@@ -880,17 +959,32 @@ export default function InventoryPage() {
                                     className="h-10 rounded-xl border-[#dce4da]"
                                 />
                             </label>
-                            <Button
-                                type="submit"
-                                disabled={busy}
-                                className="h-11 w-full rounded-xl bg-[#1f5a37] text-sm font-semibold text-white hover:bg-[#17462a]"
-                            >
-                                Simpan Bahan Baku
-                            </Button>
+                            <div className="flex gap-2">
+                                {editingIngredientId && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={cancelEditIngredient}
+                                        className="h-11 rounded-xl border-[#dce4da] px-4 text-sm font-semibold text-[#4d5e53]"
+                                    >
+                                        Batal
+                                    </Button>
+                                )}
+                                <Button
+                                    type="submit"
+                                    disabled={busy}
+                                    className="h-11 flex-1 rounded-xl bg-[#1f5a37] text-sm font-semibold text-white hover:bg-[#17462a]"
+                                >
+                                    {editingIngredientId
+                                        ? 'Simpan Perubahan'
+                                        : 'Simpan Bahan Baku'}
+                                </Button>
+                            </div>
                         </form>
                     </section>
                 )}
-            </main>
+            </div>
         </>
     );
 }

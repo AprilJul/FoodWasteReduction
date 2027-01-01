@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Bell,
     Boxes,
     CalendarClock,
     ClipboardList,
@@ -12,6 +13,8 @@ import {
     Trash2,
     TrendingUp,
     Truck,
+    Users,
+    UtensilsCrossed,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -58,7 +61,7 @@ export function AppSidebar() {
                         icon: CalendarClock,
                     },
                     {
-                        title: 'Stok & Kadaluwarsa',
+                        title: 'Stok & Kedaluwarsa',
                         href: '/inventory',
                         icon: Boxes,
                     },
@@ -116,6 +119,26 @@ export function AppSidebar() {
                           title: 'Rencana Pembelian',
                           href: '/purchasing',
                           icon: ClipboardList,
+                      },
+                      {
+                          title: 'Master Bahan Baku',
+                          href: '/inventory?tab=master',
+                          icon: Boxes,
+                      },
+                      {
+                          title: 'Menu & Resep',
+                          href: '/menus',
+                          icon: UtensilsCrossed,
+                      },
+                      {
+                          title: 'Manajemen Pengguna',
+                          href: '/dashboard?tab=users',
+                          icon: Users,
+                      },
+                      {
+                          title: 'Notifikasi',
+                          href: '/dashboard?tab=notifications',
+                          icon: Bell,
                       },
                   ];
 

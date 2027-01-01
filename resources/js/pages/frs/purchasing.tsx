@@ -138,7 +138,7 @@ export default function PurchasingPage() {
     const [supplierName, setSupplierName] = useState('');
     const [leadTime, setLeadTime] = useState('1');
     const [contact, setContact] = useState('');
-    const [day, setDay] = useState('MINGGU');
+    const [day, setDay] = useState('SENIN');
     const [selectedRecommendations, setSelectedRecommendations] = useState<
         string[]
     >([]);
@@ -442,7 +442,7 @@ export default function PurchasingPage() {
     return (
         <>
             <Head title="Purchase Plan & Pengadaan" />
-            <main className="frs-page space-y-6 p-5 md:p-7">
+            <div className="frs-page space-y-6 p-5 md:p-7">
                 {/* Header matching Reference Panel 5 */}
                 <PageHeading
                     title="Purchase Plan"
@@ -1148,9 +1148,11 @@ export default function PurchasingPage() {
                                     <label className="frs-field-label">
                                         Jumlah
                                         <Input
+                                            id="purchase-quantity"
+                                            name="jumlah"
                                             required
                                             min="0.0001"
-                                            step="0.01"
+                                            step="any"
                                             type="number"
                                             value={quantity}
                                             onChange={(e) =>
@@ -1325,8 +1327,8 @@ export default function PurchasingPage() {
                                         Jadwal Tinjau Pembelian
                                     </h2>
                                     <p className="text-xs text-[#647569]">
-                                        Siklus evaluasi stok FRS (Minggu / Rabu
-                                        / Jumat)
+                                        Siklus evaluasi stok FRS (Senin –
+                                        Minggu)
                                     </p>
                                 </div>
                             </div>
@@ -1341,14 +1343,26 @@ export default function PurchasingPage() {
                                         value={day}
                                         onChange={(e) => setDay(e.target.value)}
                                     >
-                                        <option value="MINGGU">
-                                            Minggu · siklus 3 hari
+                                        <option value="SENIN">
+                                            Senin · siklus 2 hari
+                                        </option>
+                                        <option value="SELASA">
+                                            Selasa · siklus 2 hari
                                         </option>
                                         <option value="RABU">
                                             Rabu · siklus 2 hari
                                         </option>
+                                        <option value="KAMIS">
+                                            Kamis · siklus 2 hari
+                                        </option>
                                         <option value="JUMAT">
                                             Jumat · siklus 2 hari
+                                        </option>
+                                        <option value="SABTU">
+                                            Sabtu · siklus 2 hari
+                                        </option>
+                                        <option value="MINGGU">
+                                            Minggu · siklus 3 hari
                                         </option>
                                     </select>
                                     <Button
@@ -1402,7 +1416,7 @@ export default function PurchasingPage() {
                         </div>
                     </section>
                 )}
-            </main>
+            </div>
         </>
     );
 }

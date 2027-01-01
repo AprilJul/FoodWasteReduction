@@ -253,19 +253,72 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 
 ## [0.10.4] - 2026-12-30
 
-### Added
+### Fixed
 
-- Added comprehensive application audit report and phased development plan in `context-for-ai-agent/development-progress/audit-report-2026-12-30.md` combining live Chrome browser verification across all 4 roles with developer codebase analysis, completion scoring, prioritized findings, and acceptance criteria.
+- Fixed hardcoded purchase schedule day validation in `app/Http/Controllers/PurchaseScheduleController.php` (`store()` and `update()`) that previously only allowed `MINGGU`, `RABU`, and `JUMAT`, violating PRD **FR-REC-03** (Issue #30).
+- Expanded `PurchaseScheduleController::CYCLE_LENGTH_DAYS` to cover all seven weekdays (`SENIN`, `SELASA`, `RABU`, `KAMIS`, `JUMAT`, `SABTU`, `MINGGU`), derived day validation from `Rule::in(array_keys(self::CYCLE_LENGTH_DAYS))`, and supported optional custom `panjang_siklus_hari` overrides (`1–31` days).
+- Updated the purchase schedule selector and subtitle in `resources/js/pages/frs/purchasing.tsx` so managers can choose any day of the week (`Senin` through `Minggu`).
+- Added feature tests in `tests/Feature/PurchaseScheduleTest.php` verifying creation and updates across all seven weekdays, custom cycle lengths, and HTTP `422` validation errors for invalid day names.
 
 ## [0.10.5] - 2026-12-30
 
-### Added
+### Fixed
 
-- Added comprehensive, staged, deterministic, and idempotent PostgreSQL test dataset (`context-for-ai-agent/testing/dataset/` stages 01–06 plus `load-dataset.ps1` and safe `reset-dataset.ps1`).
-- Added 30 end-to-end test scenarios (`context-for-ai-agent/testing/test-scenarios/test-cases.md`) and phased test execution plan (`context-for-ai-agent/testing/execution-plan/test-execution-plan.md`).
-- Added live browser end-to-end testing report (`context-for-ai-agent/testing/reports/testing-report-2026-12-30.md`) documenting 25/28 passed test cases, post-transaction PostgreSQL verification, and 3 newly discovered bugs (`BUG-TEST-01` Critical waste input validation, `BUG-TEST-02` Manager notifications panel, `BUG-TEST-03` Orders history 20-item cap).
+- Updated the default application title suffix from `- Laravel` to `- FRS` across `resources/js/app.tsx`, `resources/views/app.blade.php`, `config/app.php`, and `.env.example` (Issue #29).
+- Standardized mixed English/Indonesian UI copy to Indonesian across passkey authentication (`resources/js/components/passkey-verify.tsx`, `manage-passkeys.tsx`, `passkey-register.tsx`, `passkey-item.tsx`), the user dropdown menu (`resources/js/components/user-menu-content.tsx`), and settings pages (`resources/js/layouts/settings/layout.tsx`, `resources/js/pages/settings/profile.tsx`, `resources/js/pages/settings/security.tsx`, `resources/js/components/delete-user.tsx`).
+- Fixed spelling inconsistency in the Kitchen Staff sidebar (`resources/js/components/app-sidebar.tsx`) from `Stok & Kadaluwarsa` to the standard KBBI spelling `Stok & Kedaluwarsa`.
+- Removed nested `<main>` landmarks inside authenticated pages (`resources/js/pages/dashboard.tsx` and `resources/js/pages/frs/{forecasts,inventory,menus,orders,purchasing}.tsx`) so only the layout's `<SidebarInset>` `<main>` landmark is rendered per page.
+- Added `id` and `name` attributes to form fields in `resources/js/pages/dashboard.tsx` and `resources/js/pages/frs/forecasts.tsx` to resolve browser accessibility/autofill warnings.
 
-## [0.10.6] - 2027-01-01
+## [0.10.6] - 2026-12-31
+
+### Changed
+
+- Updated `.github/workflows/tests.yml` to use `runs-on: ubuntu-22.04` instead of `ubuntu-latest` to avoid runner queue stalls on GitHub-hosted `ubuntu-24.04` pools.
+
+## [0.10.7] - 2026-12-31
+
+### Fixed
+
+- Fixed unreachable Master Bahan Baku tab and ingredient creation flow in `resources/js/pages/frs/inventory.tsx` caused by hardcoded `const isManager = false;` (Issue #25).
+- Enabled `MANAGER` access to `/inventory` in `routes/web.php` and `App\Enums\Role::allowedPagePaths()`, added `Master Bahan Baku` (`/inventory?tab=master`) to the Manager sidebar in `resources/js/components/app-sidebar.tsx`, and defaulted Managers to the `master` tab on `/inventory`.
+- Added ingredient editing (`PATCH /api/ingredients/{id}`) alongside creation (`POST /api/ingredients`) in `resources/js/pages/frs/inventory.tsx` with form `id`/`name` attributes.
+- Updated `tests/Feature/RoleBasedUxAndRbacTest.php` to verify Manager `/inventory` access, Master Ingredient create/update flows, and `403 Forbidden` enforcement for non-Manager roles.
+
+## [0.10.8] - 2026-12-31
+
+### Fixed
+
+- Added missing `Menu & Resep` (`/menus`) and `Manajemen Pengguna` (`/dashboard?tab=users`) navigation items to the `MANAGER` sidebar in `resources/js/components/app-sidebar.tsx` so both manager pages are directly reachable from the sidebar (Issue #24).
+
+## [0.10.9] - 2026-12-31
+
+### Fixed
+
+- Rendered the `NotificationsCard` panel on the `MANAGER` dashboard in `resources/js/pages/dashboard.tsx` when visiting `/dashboard?tab=notifications` (and when notifications exist on the default dashboard), enabling Managers to view operational notifications and mark them as read via `PATCH /api/notifications/{id}/read` (Issue #23).
+- Added a `Notifikasi` (`/dashboard?tab=notifications`) navigation item to the `MANAGER` sidebar in `resources/js/components/app-sidebar.tsx`.
+- Added a feature test in `tests/Feature/RoleBasedUxAndRbacTest.php` verifying Manager notification props on `/dashboard?tab=notifications` and recipient-scoped mark-as-read behavior.
+
+## [0.10.10] - 2026-12-31
+
+### Fixed
+
+- Added a dedicated `Laporan Operasional` (`FR-RPT-01`) view for `MANAGER` when opening `/dashboard?tab=reports` in `resources/js/pages/dashboard.tsx`, replacing the duplicate Dashboard render with period-over-period sales and food waste comparisons, tabular actual-vs-predicted sales breakdowns, expiring batch risk summaries, procurement recommendation summaries, and a printable report action (`Cetak Laporan`) (Issue #22).
+
+## [0.10.11] - 2026-12-31
+
+### Fixed
+
+- Updated the Manager Dashboard `Lihat Inventori` CTA in `resources/js/pages/dashboard.tsx` to navigate directly to `/inventory?tab=stock` (read-only FEFO batch view) now that `MANAGER` has read-only stock access on `/inventory`, and expanded the batch table to full width when batch receiving is hidden for non-Purchasing roles in `resources/js/pages/frs/inventory.tsx` (Issue #21).
+- Added explicit assertions in `tests/Feature/RoleBasedUxAndRbacTest.php` confirming Manager access to `/inventory?tab=stock` and `GET /api/inventory-batches` while `POST /api/inventory-batches` remains `403 Forbidden`.
+
+## [0.10.12] - 2026-12-31
+
+### Fixed
+
+- Fixed HTML5 `min`/`step` validation conflict (`min="0.0001"` with `step="0.01"`) on the Food Waste quantity input in `resources/js/pages/frs/inventory.tsx` and the Purchase Order quantity input in `resources/js/pages/frs/purchasing.tsx` by setting `step="any"`, allowing normal decimal and integer quantities (e.g. `0.2`, `0.5`, `1`, `2.5`) to submit without browser validation errors (Issue #19).
+
+## [0.10.13] - 2027-01-01
 
 ### Fixed
 

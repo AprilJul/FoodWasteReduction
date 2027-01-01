@@ -6,14 +6,19 @@ use App\Enums\Role;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PurchaseScheduleController extends Controller
 {
     /** @var array<string, int> */
     private const array CYCLE_LENGTH_DAYS = [
-        'MINGGU' => 3,
+        'SENIN' => 2,
+        'SELASA' => 2,
         'RABU' => 2,
+        'KAMIS' => 2,
         'JUMAT' => 2,
+        'SABTU' => 2,
+        'MINGGU' => 3,
     ];
 
     public function index(Request $request): JsonResponse
@@ -27,11 +32,16 @@ class PurchaseScheduleController extends Controller
     {
         $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
-            'hari_pembelian' => ['required', 'in:MINGGU,RABU,JUMAT'], 'aktif' => ['sometimes', 'boolean'],
+            'hari_pembelian' => ['required', Rule::in(array_keys(self::CYCLE_LENGTH_DAYS))],
+            'panjang_siklus_hari' => ['sometimes', 'integer', 'min:1', 'max:31'],
+            'aktif' => ['sometimes', 'boolean'],
         ]);
         $scheduleId = DB::table('purchase_schedules')->insertGetId($data + [
-            'panjang_siklus_hari' => self::CYCLE_LENGTH_DAYS[$data['hari_pembelian']], 'aktif' => $data['aktif'] ?? true,
-            'managed_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
+            'panjang_siklus_hari' => self::CYCLE_LENGTH_DAYS[$data['hari_pembelian']],
+            'aktif' => $data['aktif'] ?? true,
+            'managed_by' => $request->user()->id,
+            'created_at' => now(),
+            'updated_at' => now(),
         ], 'schedule_id');
 
         return response()->json(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->first(), 201);
@@ -40,8 +50,12 @@ class PurchaseScheduleController extends Controller
     public function update(Request $request, int $scheduleId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $data = $request->validate(['hari_pembelian' => ['sometimes', 'required', 'in:MINGGU,RABU,JUMAT'], 'aktif' => ['sometimes', 'boolean']]);
-        if (isset($data['hari_pembelian'])) {
+        $data = $request->validate([
+            'hari_pembelian' => ['sometimes', 'required', Rule::in(array_keys(self::CYCLE_LENGTH_DAYS))],
+            'panjang_siklus_hari' => ['sometimes', 'integer', 'min:1', 'max:31'],
+            'aktif' => ['sometimes', 'boolean'],
+        ]);
+        if (isset($data['hari_pembelian']) && ! array_key_exists('panjang_siklus_hari', $data)) {
             $data['panjang_siklus_hari'] = self::CYCLE_LENGTH_DAYS[$data['hari_pembelian']];
         }
         abort_unless(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->exists(), 404);
