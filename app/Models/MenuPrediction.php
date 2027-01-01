@@ -83,6 +83,7 @@ class MenuPrediction extends Model
         $weekdayCounts = array_fill(0, 7, 0);
         $total = 0.0;
         $daysCounted = 0;
+        $hasStarted = false;
 
         for ($date = $start; $date->lt($target); $date = $date->addDay()) {
             if (SpecialDay::isSpecialDay($date)) {
@@ -90,6 +91,13 @@ class MenuPrediction extends Model
             }
 
             $actual = (float) ($sales[$date->toDateString()] ?? 0);
+            if (! $hasStarted) {
+                if ($actual <= 0.0) {
+                    continue;
+                }
+                $hasStarted = true;
+            }
+
             $level = $level === null ? $actual : $alpha * $actual + (1 - $alpha) * $level;
             $weekdayTotals[$date->dayOfWeek] += $actual;
             $weekdayCounts[$date->dayOfWeek]++;
@@ -99,10 +107,13 @@ class MenuPrediction extends Model
 
         $overallDailyAverage = $daysCounted > 0 ? $total / $daysCounted : 0.0;
         $targetWeekday = $target->dayOfWeek;
-        $weekdayAverage = $weekdayCounts[$targetWeekday] > 0
-            ? $weekdayTotals[$targetWeekday] / $weekdayCounts[$targetWeekday]
+        $targetWeekdayCount = $weekdayCounts[$targetWeekday];
+        $weekdayAverage = $targetWeekdayCount > 0
+            ? $weekdayTotals[$targetWeekday] / $targetWeekdayCount
             : $overallDailyAverage;
-        $weekdayIndex = $overallDailyAverage > 0 ? $weekdayAverage / $overallDailyAverage : 1.0;
+        $rawWeekdayIndex = $overallDailyAverage > 0 ? $weekdayAverage / $overallDailyAverage : 1.0;
+        $shrinkWeight = $targetWeekdayCount / ($targetWeekdayCount + 2.0);
+        $weekdayIndex = (1.0 - $shrinkWeight) * 1.0 + $shrinkWeight * $rawWeekdayIndex;
         $prediction = max(0.0, (float) ($level ?? 0.0) * $weekdayIndex);
 
         $this->tanggal_prediksi = Carbon::parse($target->toDateString());

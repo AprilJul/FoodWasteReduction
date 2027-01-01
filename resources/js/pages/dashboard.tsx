@@ -30,6 +30,7 @@ import { PasswordResetRequestsPanel } from '@/components/frs/password-reset-requ
 import {
     PredictionChart,
     type ChartPoint,
+    type ChartSummary,
 } from '@/components/frs/prediction-chart';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -114,6 +115,7 @@ type Props = {
     usableBatches: UsableBatch[];
     recommendations: Recommendation[];
     chartSeries: ChartPoint[];
+    chartSummary?: ChartSummary;
     topWasteMenus: TopWasteMenu[];
     notifications: NotificationItem[];
 };
@@ -138,6 +140,7 @@ export default function Dashboard({
     usableBatches,
     recommendations,
     chartSeries,
+    chartSummary,
     topWasteMenus,
     notifications: initialNotifications,
 }: Props) {
@@ -958,7 +961,10 @@ export default function Dashboard({
                                 <ArrowRight className="size-3.5" />
                             </Link>
                         </div>
-                        <PredictionChart data={chartSeries} />
+                        <PredictionChart
+                            data={chartSeries}
+                            summary={chartSummary}
+                        />
                     </section>
                 </div>
             </>
@@ -1542,7 +1548,10 @@ export default function Dashboard({
                                 Jalankan Prediksi →
                             </Link>
                         </div>
-                        <PredictionChart data={displayedChart} />
+                        <PredictionChart
+                            data={displayedChart}
+                            summary={chartSummary}
+                        />
                     </article>
 
                     <article className="frs-panel flex flex-col justify-between p-5">

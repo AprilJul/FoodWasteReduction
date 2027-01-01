@@ -1,5 +1,15 @@
 import { Head, usePage } from '@inertiajs/react';
-import { BadgePlus, ChefHat, CircleCheck, Plus, Search, X } from 'lucide-react';
+import {
+    BadgePlus,
+    Check,
+    ChefHat,
+    CircleCheck,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+    X,
+} from 'lucide-react';
 import {
     useCallback,
     useEffect,
@@ -62,6 +72,9 @@ export default function MenusPage() {
     const [price, setPrice] = useState('');
     const [ingredientId, setIngredientId] = useState('');
     const [quantity, setQuantity] = useState('');
+    const [editingRecipeId, setEditingRecipeId] = useState<string | null>(null);
+    const [editingQuantity, setEditingQuantity] = useState('');
+    const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState<'Semua' | MenuCategory>('Semua');
     const [message, setMessage] = useState('');
@@ -114,6 +127,8 @@ export default function MenusPage() {
 
     async function showRecipes(menu: Menu) {
         setSelected(menu);
+        setEditingRecipeId(null);
+        setConfirmDeleteId(null);
         setError('');
         try {
             setRecipes(
@@ -126,9 +141,10 @@ export default function MenusPage() {
 
     async function addRecipe(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!selected) return;
+        if (!selected || busy) return;
         setBusy(true);
         setError('');
+        setMessage('');
         try {
             await frsApi(`/api/menus/${selected.menu_id}/recipes`, {
                 method: 'POST',
@@ -138,6 +154,7 @@ export default function MenusPage() {
                     jumlah_per_porsi: Number(quantity),
                 }),
             });
+            setIngredientId('');
             setQuantity('');
             setMessage('Takaran bahan berhasil ditambahkan ke resep.');
             await showRecipes(selected);
@@ -147,6 +164,68 @@ export default function MenusPage() {
             setBusy(false);
         }
     }
+
+    async function saveRecipeQuantity(recipe: Recipe) {
+        if (!selected || busy) return;
+        const parsed = Number(editingQuantity);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+            setError('Jumlah penggunaan bahan harus lebih besar dari 0.');
+            return;
+        }
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi(
+                `/api/menus/${selected.menu_id}/recipes/${recipe.recipe_detail_id}`,
+                {
+                    method: 'PATCH',
+                    body: JSON.stringify({ jumlah_per_porsi: parsed }),
+                },
+            );
+            setEditingRecipeId(null);
+            setMessage(
+                `Takaran ${recipe.nama_bahan} berhasil diperbarui menjadi ${formatIdNumber(parsed, 3)} ${recipe.satuan}.`,
+            );
+            await showRecipes(selected);
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function removeRecipe(recipe: Recipe) {
+        if (!selected || busy) return;
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi(
+                `/api/menus/${selected.menu_id}/recipes/${recipe.recipe_detail_id}`,
+                { method: 'DELETE' },
+            );
+            setConfirmDeleteId(null);
+            setMessage(
+                `${recipe.nama_bahan} berhasil dihapus dari komposisi resep.`,
+            );
+            await showRecipes(selected);
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const recipeIngredientIds = useMemo(
+        () => new Set(recipes.map((r) => r.ingredient_id)),
+        [recipes],
+    );
+
+    const selectedIngredient = useMemo(
+        () => ingredients.find((item) => item.ingredient_id === ingredientId),
+        [ingredients, ingredientId],
+    );
 
     async function toggleActive(menu: Menu) {
         setError('');
@@ -358,20 +437,13 @@ export default function MenusPage() {
                                                 </span>
                                             </div>
 
-                                            <div className="mt-3 flex items-center gap-1.5 border-t border-[#f0f3ef] pt-2.5">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        void showRecipes(menu);
-                                                    }}
-                                                    className="h-8 flex-1 rounded-lg border-[#dce4da] text-xs font-semibold text-[#1f5a37] hover:bg-[#ebf3e9]"
-                                                >
-                                                    Lihat Resep
-                                                </Button>
-                                                {canManage && (
+                                            {canManage && (
+                                                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#f0f3ef] pt-2.5">
+                                                    <span className="text-[11px] font-medium text-[#647569]">
+                                                        {isSelected
+                                                            ? 'Resep sedang dibuka'
+                                                            : 'Klik kartu untuk kelola resep'}
+                                                    </span>
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
@@ -382,14 +454,14 @@ export default function MenusPage() {
                                                                 menu,
                                                             );
                                                         }}
-                                                        className="h-8 rounded-lg px-2.5 text-xs text-[#5d6e63]"
+                                                        className="h-7 rounded-lg px-2 text-xs text-[#5d6e63] hover:text-[#17241b]"
                                                     >
                                                         {menu.status_aktif
                                                             ? 'Nonaktifkan'
                                                             : 'Aktifkan'}
                                                     </Button>
-                                                )}
-                                            </div>
+                                                </div>
+                                            )}
                                         </div>
                                     </article>
                                 );
@@ -470,28 +542,187 @@ export default function MenusPage() {
                                         const visual = getIngredientVisual(
                                             recipe.nama_bahan,
                                         );
+                                        const isEditing =
+                                            editingRecipeId ===
+                                            recipe.recipe_detail_id;
+                                        const isConfirmingDelete =
+                                            confirmDeleteId ===
+                                            recipe.recipe_detail_id;
+
                                         return (
                                             <div
                                                 key={recipe.recipe_detail_id}
-                                                className="flex items-center justify-between gap-3 px-5 py-3 text-sm"
+                                                className="space-y-2 px-5 py-3 text-sm"
                                             >
-                                                <div className="flex items-center gap-2.5">
-                                                    <span
-                                                        className={`flex size-8 items-center justify-center rounded-lg text-sm ${visual.bg}`}
-                                                    >
-                                                        {visual.emoji}
-                                                    </span>
-                                                    <span className="font-medium text-[#17241b]">
-                                                        {recipe.nama_bahan}
-                                                    </span>
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <div className="flex min-w-0 items-center gap-2.5">
+                                                        <span
+                                                            className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-sm ${visual.bg}`}
+                                                        >
+                                                            {visual.emoji}
+                                                        </span>
+                                                        <span className="truncate font-medium text-[#17241b]">
+                                                            {recipe.nama_bahan}
+                                                        </span>
+                                                    </div>
+
+                                                    {!isEditing && (
+                                                        <div className="flex shrink-0 items-center gap-1.5">
+                                                            <span className="font-bold text-[#1f5a37]">
+                                                                {formatIdNumber(
+                                                                    recipe.jumlah_per_porsi,
+                                                                    3,
+                                                                )}{' '}
+                                                                {recipe.satuan}
+                                                            </span>
+                                                            {canManage && (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={
+                                                                            busy
+                                                                        }
+                                                                        aria-label={`Ubah takaran ${recipe.nama_bahan}`}
+                                                                        onClick={() => {
+                                                                            setEditingRecipeId(
+                                                                                recipe.recipe_detail_id,
+                                                                            );
+                                                                            setEditingQuantity(
+                                                                                String(
+                                                                                    Number(
+                                                                                        recipe.jumlah_per_porsi,
+                                                                                    ),
+                                                                                ),
+                                                                            );
+                                                                            setConfirmDeleteId(
+                                                                                null,
+                                                                            );
+                                                                        }}
+                                                                        className="rounded-lg p-1.5 text-[#5d6e63] transition hover:bg-[#ebf3e9] hover:text-[#1f5a37]"
+                                                                    >
+                                                                        <Pencil className="size-3.5" />
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={
+                                                                            busy
+                                                                        }
+                                                                        aria-label={`Hapus ${recipe.nama_bahan} dari resep`}
+                                                                        onClick={() => {
+                                                                            setConfirmDeleteId(
+                                                                                recipe.recipe_detail_id,
+                                                                            );
+                                                                            setEditingRecipeId(
+                                                                                null,
+                                                                            );
+                                                                        }}
+                                                                        className="rounded-lg p-1.5 text-[#7c8c81] transition hover:bg-[#fdeceb] hover:text-[#c93b2b]"
+                                                                    >
+                                                                        <Trash2 className="size-3.5" />
+                                                                    </button>
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <span className="font-bold text-[#1f5a37]">
-                                                    {formatIdNumber(
-                                                        recipe.jumlah_per_porsi,
-                                                        3,
-                                                    )}{' '}
-                                                    {recipe.satuan}
-                                                </span>
+
+                                                {isEditing && canManage && (
+                                                    <div className="flex items-center gap-2 rounded-xl bg-[#f6f9f5] p-2.5">
+                                                        <Input
+                                                            type="number"
+                                                            min="0.0001"
+                                                            step="any"
+                                                            aria-label={`Takaran baru ${recipe.nama_bahan}`}
+                                                            value={
+                                                                editingQuantity
+                                                            }
+                                                            onChange={(e) =>
+                                                                setEditingQuantity(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            className="h-8 flex-1 rounded-lg border-[#dce4da] bg-white text-xs"
+                                                        />
+                                                        <span className="text-xs font-semibold text-[#55665b]">
+                                                            {recipe.satuan}
+                                                        </span>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            disabled={busy}
+                                                            onClick={() =>
+                                                                void saveRecipeQuantity(
+                                                                    recipe,
+                                                                )
+                                                            }
+                                                            className="h-8 rounded-lg bg-[#1f5a37] px-2.5 text-xs text-white hover:bg-[#17462a]"
+                                                        >
+                                                            <Check className="size-3.5" />
+                                                            Simpan
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            disabled={busy}
+                                                            onClick={() =>
+                                                                setEditingRecipeId(
+                                                                    null,
+                                                                )
+                                                            }
+                                                            className="h-8 rounded-lg px-2 text-xs text-[#5d6e63]"
+                                                        >
+                                                            <X className="size-3.5" />
+                                                        </Button>
+                                                    </div>
+                                                )}
+
+                                                {isConfirmingDelete &&
+                                                    canManage && (
+                                                        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#f5c2be] bg-[#fdeceb]/70 px-3 py-2 text-xs">
+                                                            <span className="font-medium text-[#9f2c20]">
+                                                                Hapus{' '}
+                                                                {
+                                                                    recipe.nama_bahan
+                                                                }{' '}
+                                                                dari resep?
+                                                            </span>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    disabled={
+                                                                        busy
+                                                                    }
+                                                                    onClick={() =>
+                                                                        void removeRecipe(
+                                                                            recipe,
+                                                                        )
+                                                                    }
+                                                                    className="h-7 rounded-lg bg-[#c93b2b] px-2.5 text-xs font-semibold text-white hover:bg-[#a92f21]"
+                                                                >
+                                                                    Ya, Hapus
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                    disabled={
+                                                                        busy
+                                                                    }
+                                                                    onClick={() =>
+                                                                        setConfirmDeleteId(
+                                                                            null,
+                                                                        )
+                                                                    }
+                                                                    className="h-7 rounded-lg px-2 text-xs text-[#5d6e63]"
+                                                                >
+                                                                    Batal
+                                                                </Button>
+                                                            </div>
+                                                        </div>
+                                                    )}
                                             </div>
                                         );
                                     })}
@@ -526,25 +757,42 @@ export default function MenusPage() {
                                                 <option value="">
                                                     Pilih bahan
                                                 </option>
-                                                {ingredients.map((item) => (
-                                                    <option
-                                                        key={item.ingredient_id}
-                                                        value={
-                                                            item.ingredient_id
-                                                        }
-                                                    >
-                                                        {item.nama_bahan} (
-                                                        {item.satuan})
-                                                    </option>
-                                                ))}
+                                                {ingredients.map((item) => {
+                                                    const alreadyAdded =
+                                                        recipeIngredientIds.has(
+                                                            item.ingredient_id,
+                                                        );
+                                                    return (
+                                                        <option
+                                                            key={
+                                                                item.ingredient_id
+                                                            }
+                                                            value={
+                                                                item.ingredient_id
+                                                            }
+                                                            disabled={
+                                                                alreadyAdded
+                                                            }
+                                                        >
+                                                            {item.nama_bahan} (
+                                                            {item.satuan})
+                                                            {alreadyAdded
+                                                                ? ' — sudah di resep'
+                                                                : ''}
+                                                        </option>
+                                                    );
+                                                })}
                                             </select>
                                         </label>
                                         <label className="block space-y-1 text-xs font-semibold text-[#334439]">
                                             Takaran per Porsi
+                                            {selectedIngredient
+                                                ? ` (${selectedIngredient.satuan})`
+                                                : ''}
                                             <Input
                                                 required
                                                 min="0.0001"
-                                                step="0.0001"
+                                                step="any"
                                                 type="number"
                                                 placeholder="0.25"
                                                 value={quantity}
@@ -556,11 +804,13 @@ export default function MenusPage() {
                                         </label>
                                         <Button
                                             type="submit"
-                                            disabled={busy}
+                                            disabled={busy || !ingredientId}
                                             className="h-10 w-full rounded-xl bg-[#1f5a37] text-xs font-semibold text-white hover:bg-[#17462a]"
                                         >
                                             <CircleCheck className="size-4" />
-                                            Tambah ke Resep
+                                            {busy
+                                                ? 'Menyimpan...'
+                                                : 'Tambah ke Resep'}
                                         </Button>
                                     </form>
                                 )}

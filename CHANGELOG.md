@@ -326,3 +326,29 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Validated usable ingredient stock availability on order creation (`POST /api/orders`) via `Order::cekKekuranganBahan()`, returning HTTP 422 with shortage details and rolling back when stock is insufficient (Issue #26).
 - Aligned role-based empty state copy and action labels in `resources/js/pages/frs/purchasing.tsx` so Purchasing Staff is not directed to hidden tabs/forms and Manager sees `Buat Purchase Plan` instead of `Ajukan ke Manager` (Issue #27).
 - Added server-side status/search filtering and frontend pagination controls to the Order History tab in `OrderController::index()` and `resources/js/pages/frs/orders.tsx`, displaying the total order count instead of capping at 20 items (Issue #28).
+
+## [0.10.14] - 2027-01-01
+
+### Changed
+
+- Improved `ExponentialSmoothingPredictor` and `MenuPrediction::jalankanPrediksi()` to avoid cold-start zero-padding before a menu's first recorded sale within the 56-day window and apply empirical-Bayes shrinkage (`count / (count + 2)`) on the weekday index, reducing out-of-sample walk-forward MAE/RMSE/MAPE on sparse histories.
+- Fixed apples-to-apples comparison on the dashboard `Prediksi vs Aktual Penjualan Menu` chart in `DashboardMetricsService` so actual sales are compared against the same set of predicted menus, and added `chartSummary` accuracy metrics and plain-Indonesian interpretation.
+- Simplified technical Machine Learning terminology (`Parameter Alpha`, `Level Smoothing`, `Indeks Hari`, `Evaluasi Akurasi (MAPE)`, `Prediksi (ML)`) into user-friendly Indonesian labels with contextual explanations and non-guarantee estimate notes in `resources/js/pages/frs/forecasts.tsx`, `resources/js/components/frs/prediction-chart.tsx`, and `resources/js/pages/dashboard.tsx`.
+
+## [0.10.15] - 2027-01-01
+
+### Added
+
+- Added `PATCH /api/menus/{menuId}/recipes/{recipeDetailId}` (`MenuController::updateRecipe`) and `DELETE /api/menus/{menuId}/recipes/{recipeDetailId}` (`MenuController::deleteRecipe`) with database transactions, validation, and duplicate-ingredient prevention in `addRecipe()`, plus feature tests in `tests/Feature/MenuRecipeManagementTest.php`.
+- Added inline recipe composition editing (add without duplicates, edit quantity with unit & validation, and delete with confirmation) on the right-hand recipe panel in `resources/js/pages/frs/menus.tsx`.
+
+### Changed
+
+- Made the four KPI cards on `resources/js/pages/frs/inventory.tsx` (`Total Bahan Tersedia`, `Batch Menipis`, `Hampir Kedaluwarsa`, `Total Food Waste Tercatat`) interactive filter controls with clear active indicators, and enabled read-only `GET /api/waste-records` access for `PURCHASING_STAFF` in `WasteRecordController::index()`.
+- Removed the redundant `Lihat Resep` button from menu cards in `resources/js/pages/frs/menus.tsx` while preserving full-card click navigation and clear interactive affordance.
+
+## [0.10.16] - 2027-01-01
+
+### Changed
+
+- Applied global tabular figures (`font-variant-numeric: tabular-nums` and `font-feature-settings: 'tnum' 1`) in `resources/css/app.css` across `html`, `body`, form controls, tables, and SVG elements so all numeric values align consistently throughout the application.

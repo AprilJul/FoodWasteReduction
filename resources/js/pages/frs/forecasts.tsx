@@ -91,8 +91,8 @@ export default function ForecastsPage() {
             setResult(response);
             setMessage(
                 response.updated
-                    ? 'Prediksi untuk menu dan tanggal ini berhasil diperbarui.'
-                    : 'Prediksi berhasil dihitung dari histori penjualan 56 hari terakhir.',
+                    ? 'Perkiraan untuk menu dan tanggal ini berhasil diperbarui.'
+                    : 'Perkiraan berhasil dihitung dari riwayat penjualan 56 hari terakhir.',
             );
         } catch (reason) {
             setError(errorMessage(reason));
@@ -115,7 +115,7 @@ export default function ForecastsPage() {
                 },
             );
             setMape(response.mape);
-            setMessage('Evaluasi akurasi MAPE berhasil dihitung.');
+            setMessage('Tingkat selisih perkiraan berhasil dihitung.');
         } catch (reason) {
             setError(errorMessage(reason));
         }
@@ -127,7 +127,7 @@ export default function ForecastsPage() {
             <div className="frs-page space-y-6 p-5 md:p-7">
                 <PageHeading
                     title="Prediksi Menu"
-                    description="Hitung proyeksi porsi penjualan berbasis Machine Learning (Exponential Smoothing) dan konversi kebutuhan bahan baku"
+                    description="Perkirakan jumlah porsi terjual berdasarkan riwayat penjualan dan hitung kebutuhan bahan baku secara otomatis"
                 />
 
                 <Notice message={message} />
@@ -191,7 +191,7 @@ export default function ForecastsPage() {
                                 />
                             </label>
                             <label className="frs-field-label">
-                                Parameter Alpha (0–1)
+                                Kepekaan Data Terbaru (Alpha)
                                 <Input
                                     id="forecast-alpha"
                                     name="alpha"
@@ -204,6 +204,11 @@ export default function ForecastsPage() {
                                     onChange={(e) => setAlpha(e.target.value)}
                                     className="h-10 rounded-xl border-[#dce4da]"
                                 />
+                                <span className="mt-1 block text-[11px] font-normal text-[#647569]">
+                                    Nilai kecil (0,2–0,3) = lebih stabil; nilai
+                                    besar (0,6–0,8) = cepat mengikuti lonjakan
+                                    terbaru.
+                                </span>
                             </label>
                             <div className="flex items-end">
                                 <Button
@@ -221,9 +226,15 @@ export default function ForecastsPage() {
 
                         <p className="mt-4 flex items-start gap-2 rounded-xl bg-[#f4f8f3] px-3.5 py-2.5 text-xs text-[#54665a]">
                             <CircleHelp className="mt-0.5 size-4 shrink-0 text-[#1f5a37]" />
-                            Model memadukan level permintaan exponential
-                            smoothing dengan indeks hari mingguan serta hari
-                            khusus untuk meminimalkan kelebihan produksi.
+                            <span>
+                                <strong>Cara kerja perkiraan:</strong> Sistem
+                                meratakan tren penjualan aktif sebelumnya (atur
+                                kepekaannya lewat nilai <em>Alpha</em> agar
+                                tidak terlalu kaget dengan fluktuasi sesaat),
+                                lalu menyesuaikannya dengan pola hari ramai/sepi
+                                dan mengecualikan hari khusus. Hasil ini adalah{' '}
+                                <strong>estimasi</strong>, bukan angka pasti.
+                            </span>
                         </p>
                     </form>
 
@@ -261,24 +272,35 @@ export default function ForecastsPage() {
                                     <div className="mt-4 grid grid-cols-2 gap-3">
                                         <div className="rounded-xl bg-[#f4f7f3] p-3.5">
                                             <p className="text-[11px] font-medium text-[#647569]">
-                                                Level Smoothing
+                                                Rata-rata Dasar Permintaan
                                             </p>
                                             <p className="mt-1 text-base font-bold text-[#17241b]">
                                                 {Number(
                                                     result.prediction
                                                         .level_permintaan,
-                                                ).toFixed(2)}
+                                                ).toFixed(2)}{' '}
+                                                <span className="text-xs font-normal text-[#647569]">
+                                                    porsi
+                                                </span>
+                                            </p>
+                                            <p className="mt-0.5 text-[10px] text-[#738378]">
+                                                Tren dasar dari penjualan aktif
                                             </p>
                                         </div>
                                         <div className="rounded-xl bg-[#f4f7f3] p-3.5">
                                             <p className="text-[11px] font-medium text-[#647569]">
-                                                Indeks Hari
+                                                Pengaruh Hari
                                             </p>
                                             <p className="mt-1 text-base font-bold text-[#17241b]">
                                                 {Number(
                                                     result.prediction
                                                         .indeks_hari,
                                                 ).toFixed(2)}
+                                                x
+                                            </p>
+                                            <p className="mt-0.5 text-[10px] text-[#738378]">
+                                                1,00x normal · &gt;1,00x hari
+                                                ramai
                                             </p>
                                         </div>
                                     </div>
@@ -355,16 +377,17 @@ export default function ForecastsPage() {
                                 </span>
                                 <div>
                                     <h2 className="text-base font-bold text-[#17241b]">
-                                        Evaluasi Akurasi (MAPE)
+                                        Cek Ketepatan Perkiraan
                                     </h2>
                                     <p className="text-xs text-[#647569]">
-                                        Bandingkan dengan penjualan aktual
+                                        Bandingkan hasil perkiraan dengan
+                                        penjualan sebenarnya
                                     </p>
                                 </div>
                             </div>
 
                             <label className="frs-field-label">
-                                Porsi Terjual Aktual
+                                Porsi Terjual Sebenarnya (Aktual)
                                 <Input
                                     id="forecast-actual-portions"
                                     name="actual_portions"
@@ -383,16 +406,23 @@ export default function ForecastsPage() {
                                 variant="outline"
                                 className="h-10 w-full rounded-xl border-[#dce4da] font-semibold text-[#1f5a37] hover:bg-[#ebf3e9]"
                             >
-                                Hitung MAPE
+                                Hitung Tingkat Selisih
                             </Button>
 
                             {mape !== null && (
                                 <div className="rounded-xl bg-[#f4f8f3] p-4 text-center">
                                     <p className="text-xs text-[#647569]">
-                                        Mean Absolute Percentage Error
+                                        Tingkat Selisih Perkiraan (MAPE)
                                     </p>
                                     <p className="mt-1 text-2xl font-extrabold text-[#1f5a37]">
-                                        {mape.toFixed(2)}%
+                                        {mape.toFixed(1)}%
+                                    </p>
+                                    <p className="mt-1 text-[11px] text-[#54665a]">
+                                        {mape <= 15
+                                            ? 'Sangat mendekati penjualan aktual.'
+                                            : mape <= 30
+                                              ? 'Selisih sedang — masih wajar sebagai panduan awal.'
+                                              : 'Selisih cukup besar — pertimbangkan untuk menambah data riwayat atau menyesuaikan nilai Alpha.'}
                                     </p>
                                 </div>
                             )}

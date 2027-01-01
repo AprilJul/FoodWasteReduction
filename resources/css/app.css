@@ -131,11 +131,23 @@
     html {
         scrollbar-gutter: stable;
         overscroll-behavior-y: auto;
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: 'tnum' 1;
     }
 
     body {
-        @apply bg-background text-foreground antialiased;
+        @apply bg-background text-foreground tabular-nums antialiased;
         overscroll-behavior-y: auto;
+    }
+
+    input,
+    select,
+    textarea,
+    button,
+    table,
+    svg {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: 'tnum' 1;
     }
 
     *::-webkit-scrollbar {

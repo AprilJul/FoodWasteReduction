@@ -44,6 +44,7 @@ final class ExponentialSmoothingPredictor implements MenuPredictorInterface
         $weekdayCounts = array_fill(0, 7, 0);
         $total = 0.0;
         $daysCounted = 0;
+        $hasStarted = false;
 
         for ($date = $start; $date->lt($target); $date = $date->addDay()) {
             $dateString = $date->toDateString();
@@ -52,6 +53,13 @@ final class ExponentialSmoothingPredictor implements MenuPredictorInterface
             }
 
             $actual = (float) ($sales[$dateString] ?? 0);
+            if (! $hasStarted) {
+                if ($actual <= 0.0) {
+                    continue;
+                }
+                $hasStarted = true;
+            }
+
             $level = $level === null ? $actual : $alpha * $actual + (1 - $alpha) * $level;
             $weekdayTotals[$date->dayOfWeek] += $actual;
             $weekdayCounts[$date->dayOfWeek]++;
@@ -61,10 +69,14 @@ final class ExponentialSmoothingPredictor implements MenuPredictorInterface
 
         $overallDailyAverage = $daysCounted > 0 ? $total / $daysCounted : 0.0;
         $targetWeekday = $target->dayOfWeek;
-        $weekdayAverage = $weekdayCounts[$targetWeekday] > 0
-            ? $weekdayTotals[$targetWeekday] / $weekdayCounts[$targetWeekday]
+        $targetWeekdayCount = $weekdayCounts[$targetWeekday];
+        $weekdayAverage = $targetWeekdayCount > 0
+            ? $weekdayTotals[$targetWeekday] / $targetWeekdayCount
             : $overallDailyAverage;
-        $weekdayIndex = $overallDailyAverage > 0 ? $weekdayAverage / $overallDailyAverage : 1.0;
+        $rawWeekdayIndex = $overallDailyAverage > 0 ? $weekdayAverage / $overallDailyAverage : 1.0;
+        // Shrink weekday index toward 1.0 when sample size for that weekday is small to avoid overfitting.
+        $shrinkWeight = $targetWeekdayCount / ($targetWeekdayCount + 2.0);
+        $weekdayIndex = (1.0 - $shrinkWeight) * 1.0 + $shrinkWeight * $rawWeekdayIndex;
         $prediction = max(0.0, (float) ($level ?? 0.0) * $weekdayIndex);
 
         return new PredictionResult(
@@ -73,7 +85,7 @@ final class ExponentialSmoothingPredictor implements MenuPredictorInterface
             prediksiPorsi: $prediction,
             source: 'baseline',
             baselinePrediksiPorsi: $prediction,
-            reasoning: 'Dihitung dengan Single Exponential Smoothing dan indeks hari dari histori 56 hari.',
+            reasoning: 'Dihitung dari tren penjualan aktif (hingga 56 hari terakhir) dengan penyesuaian pola hari dalam seminggu.',
             model: 'exponential-smoothing',
         );
     }

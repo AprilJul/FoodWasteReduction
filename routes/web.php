@@ -52,6 +52,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('menus/{menuId}/active', [MenuController::class, 'isActive'])->name('menus.active');
         Route::get('menus/{menuId}/recipes', [MenuController::class, 'recipes'])->name('menus.recipes');
         Route::post('menus/{menuId}/recipes', [MenuController::class, 'addRecipe'])->name('menus.recipes.store');
+        Route::patch('menus/{menuId}/recipes/{recipeDetailId}', [MenuController::class, 'updateRecipe'])->name('menus.recipes.update');
+        Route::delete('menus/{menuId}/recipes/{recipeDetailId}', [MenuController::class, 'deleteRecipe'])->name('menus.recipes.destroy');
         Route::post('menus/{menuId}/predictions', [MenuPredictionController::class, 'run'])
             ->middleware('throttle:15,1')
             ->name('predictions.run');

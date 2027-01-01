@@ -87,12 +87,26 @@ class DashboardMetricsService
         $wasteRate = $stockDenominator > 0 ? round(($wasteThisMonth / $stockDenominator) * 100, 2) : 0.0;
         $efficiency = $stockDenominator > 0 ? round(max(0.0, min(100.0, 100.0 - $wasteRate)), 1) : 100.0;
 
-        // Build daily actual vs prediction chart series for the current month (or last 14 days)
+        // Build daily actual vs prediction chart series for the last 14 days.
+        // Compare apples-to-apples: when predictions exist in the window, compare actual sales
+        // for the same set of predicted menus so unpredicted menus do not distort the gap.
         $chartStart = $now->copy()->subDays(13)->startOfDay();
-        $actualByDate = DB::table('order_details')
+        $predictedMenuIds = DB::table('menu_predictions')
+            ->whereBetween('tanggal_prediksi', [$chartStart->toDateString(), $now->toDateString()])
+            ->distinct()
+            ->pluck('menu_id')
+            ->all();
+
+        $actualQuery = DB::table('order_details')
             ->join('orders', 'orders.order_id', '=', 'order_details.order_id')
             ->where('orders.status_pesanan', '!=', 'BATAL')
-            ->whereBetween('orders.tanggal_waktu', [$chartStart, $now->copy()->endOfDay()])
+            ->whereBetween('orders.tanggal_waktu', [$chartStart, $now->copy()->endOfDay()]);
+
+        if ($predictedMenuIds !== []) {
+            $actualQuery->whereIn('order_details.menu_id', $predictedMenuIds);
+        }
+
+        $actualByDate = $actualQuery
             ->selectRaw('DATE(orders.tanggal_waktu) as tanggal, SUM(order_details.jumlah_porsi) as total_porsi')
             ->groupByRaw('DATE(orders.tanggal_waktu)')
             ->pluck('total_porsi', 'tanggal');
@@ -104,16 +118,50 @@ class DashboardMetricsService
             ->pluck('total_prediksi', 'tanggal');
 
         $chartSeries = [];
+        $absErrors = [];
+        $pctErrors = [];
         for ($i = 13; $i >= 0; $i--) {
             $day = $now->copy()->subDays($i);
             $key = $day->toDateString();
+            $actualVal = round((float) ($actualByDate[$key] ?? 0), 1);
+            $predVal = round((float) ($predByDate[$key] ?? 0), 1);
             $chartSeries[] = [
                 'date' => $key,
                 'label' => $day->format('j M'),
-                'aktual' => round((float) ($actualByDate[$key] ?? 0), 1),
-                'prediksi' => round((float) ($predByDate[$key] ?? 0), 1),
+                'aktual' => $actualVal,
+                'prediksi' => $predVal,
             ];
+
+            if ($actualVal > 0 && $predVal > 0) {
+                $absErrors[] = abs($actualVal - $predVal);
+                $pctErrors[] = (abs($actualVal - $predVal) / $actualVal) * 100;
+            }
         }
+
+        $comparedDays = count($absErrors);
+        $avgAbsError = $comparedDays > 0 ? round(array_sum($absErrors) / $comparedDays, 1) : null;
+        $avgPctError = $comparedDays > 0 ? round(array_sum($pctErrors) / $comparedDays, 1) : null;
+        $accuracyStatus = match (true) {
+            $avgPctError === null => 'Belum ada pembanding',
+            $avgPctError <= 15.0 => 'Cukup mendekati aktual',
+            $avgPctError <= 30.0 => 'Selisih sedang',
+            default => 'Selisih masih cukup besar',
+        };
+        $accuracyInterpretation = match (true) {
+            $avgPctError === null => 'Belum cukup data penjualan dan perkiraan pada tanggal yang sama untuk menilai ketepatan.',
+            $avgPctError <= 15.0 => "Rata-rata selisih perkiraan sekitar {$avgAbsError} porsi per hari ({$avgPctError}%). Perkiraan cukup mendekati penjualan aktual dan layak dijadikan acuan persiapan bahan.",
+            $avgPctError <= 30.0 => "Rata-rata selisih perkiraan sekitar {$avgAbsError} porsi per hari ({$avgPctError}%). Gunakan sebagai panduan awal dan tetap sesuaikan dengan kondisi ramai/sepi harian.",
+            default => "Rata-rata selisih perkiraan sekitar {$avgAbsError} porsi per hari ({$avgPctError}%). Selisih masih cukup besar — biasanya karena data riwayat masih sedikit atau pola penjualan belum stabil.",
+        };
+
+        $chartSummary = [
+            'comparedDays' => $comparedDays,
+            'predictedMenuCount' => count($predictedMenuIds),
+            'avgAbsError' => $avgAbsError,
+            'avgPctError' => $avgPctError,
+            'statusLabel' => $accuracyStatus,
+            'interpretation' => $accuracyInterpretation,
+        ];
 
         // Top menus with potential food waste (waste linked through recipes or over-prediction)
         $topWasteMenus = DB::table('menus')
@@ -237,6 +285,7 @@ class DashboardMetricsService
             'usableBatches' => $usableBatches,
             'recommendations' => $recommendations,
             'chartSeries' => $chartSeries,
+            'chartSummary' => $chartSummary,
             'topWasteMenus' => $topWasteMenus,
             'notifications' => $notifications,
         ];

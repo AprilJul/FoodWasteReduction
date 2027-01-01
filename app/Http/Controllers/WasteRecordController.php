@@ -16,7 +16,7 @@ class WasteRecordController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::MANAGER);
+        $this->authorizeRoles($request, Role::KITCHEN_STAFF, Role::MANAGER, Role::PURCHASING_STAFF);
 
         return response()->json(DB::table('waste_records')->join('ingredients', 'ingredients.ingredient_id', '=', 'waste_records.ingredient_id')
             ->orderByDesc('tanggal')->paginate(30, ['waste_records.*', 'ingredients.nama_bahan', 'ingredients.satuan']));
