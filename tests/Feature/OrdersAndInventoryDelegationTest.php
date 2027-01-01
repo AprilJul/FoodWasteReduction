@@ -157,3 +157,113 @@ test('ingredient, inventory batch, and waste endpoints delegate to domain models
 
     expect((float) $batch->fresh()?->jumlah_stok)->toBe(1.5);
 });
+
+test('order creation rejects orders when usable ingredient stock is insufficient', function () {
+    $kasir = User::factory()->create(['role' => Role::KASIR]);
+    $kitchen = User::factory()->create(['role' => Role::KITCHEN_STAFF]);
+
+    $ingredient = Ingredient::query()->create([
+        'ingredient_id' => 'ING201',
+        'nama_bahan' => 'Daging Sapi',
+        'satuan' => 'kg',
+        'umur_simpan_hari' => 5,
+        'faktor_susut' => 0.1,
+    ]);
+
+    InventoryBatch::query()->create([
+        'batch_id' => 'IBT0000000000201',
+        'ingredient_id' => $ingredient->ingredient_id,
+        'jumlah_stok' => 1.0,
+        'tanggal_masuk' => today()->subDay(),
+        'tanggal_kedaluwarsa' => today()->addDays(3),
+        'recorded_by' => $kitchen->id,
+    ]);
+
+    $menu = Menu::query()->create([
+        'menu_id' => 'MNU0000000000201',
+        'nama_menu' => 'Rendang Sapi',
+        'harga_jual' => 45000,
+        'status_aktif' => true,
+    ]);
+
+    RecipeDetail::query()->create([
+        'recipe_detail_id' => 'RCD201',
+        'menu_id' => $menu->menu_id,
+        'ingredient_id' => $ingredient->ingredient_id,
+        'jumlah_per_porsi' => 0.5,
+    ]);
+
+    // 3 portions require 1.5 kg, only 1.0 kg usable -> 422 and rolled back
+    $this->actingAs($kasir)
+        ->postJson('/api/orders', [
+            'order_id' => 'ORD0000000000201',
+            'tanggal_waktu' => now()->format('Y-m-d H:i:s'),
+            'details' => [
+                [
+                    'order_detail_id' => 'ODT0000000000201',
+                    'menu_id' => $menu->menu_id,
+                    'jumlah_porsi' => 3,
+                ],
+            ],
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['details'])
+        ->assertJsonPath('shortages.0.ingredient_id', 'ING201');
+
+    expect(Order::query()->whereKey('ORD0000000000201')->exists())->toBeFalse()
+        ->and(OrderDetail::query()->whereKey('ODT0000000000201')->exists())->toBeFalse();
+
+    // 2 portions require 1.0 kg -> 201 Created
+    $this->actingAs($kasir)
+        ->postJson('/api/orders', [
+            'order_id' => 'ORD0000000000202',
+            'tanggal_waktu' => now()->format('Y-m-d H:i:s'),
+            'details' => [
+                [
+                    'order_detail_id' => 'ODT0000000000202',
+                    'menu_id' => $menu->menu_id,
+                    'jumlah_porsi' => 2,
+                ],
+            ],
+        ])
+        ->assertCreated()
+        ->assertJsonPath('order_id', 'ORD0000000000202');
+});
+
+test('order index supports pagination, status filter, and search across more than 20 orders', function () {
+    $kasir = User::factory()->create(['role' => Role::KASIR]);
+
+    for ($i = 1; $i <= 25; $i++) {
+        Order::query()->create([
+            'order_id' => sprintf('ORD00000000003%02d', $i),
+            'tanggal_waktu' => now()->subMinutes(30 - $i),
+            'status_pesanan' => $i <= 5 ? OrderStatus::SELESAI : OrderStatus::MENUNGGU,
+            'created_by' => $kasir->id,
+        ]);
+    }
+
+    $this->actingAs($kasir)
+        ->getJson('/api/orders?page=1')
+        ->assertOk()
+        ->assertJsonPath('total', 25)
+        ->assertJsonPath('last_page', 2)
+        ->assertJsonCount(20, 'data');
+
+    $this->actingAs($kasir)
+        ->getJson('/api/orders?page=2')
+        ->assertOk()
+        ->assertJsonPath('current_page', 2)
+        ->assertJsonCount(5, 'data');
+
+    $this->actingAs($kasir)
+        ->getJson('/api/orders?status=SELESAI')
+        ->assertOk()
+        ->assertJsonPath('total', 5)
+        ->assertJsonCount(5, 'data');
+
+    $this->actingAs($kasir)
+        ->getJson('/api/orders?search=ORD0000000000301')
+        ->assertOk()
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.order_id', 'ORD0000000000301');
+});

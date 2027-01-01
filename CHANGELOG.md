@@ -250,3 +250,26 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Fixed
 
 - Corrected Pint import ordering and PHPDoc alignment in the purchasing domain refactor files after CI reported style violations.
+
+## [0.10.4] - 2026-12-30
+
+### Added
+
+- Added comprehensive application audit report and phased development plan in `context-for-ai-agent/development-progress/audit-report-2026-12-30.md` combining live Chrome browser verification across all 4 roles with developer codebase analysis, completion scoring, prioritized findings, and acceptance criteria.
+
+## [0.10.5] - 2026-12-30
+
+### Added
+
+- Added comprehensive, staged, deterministic, and idempotent PostgreSQL test dataset (`context-for-ai-agent/testing/dataset/` stages 01–06 plus `load-dataset.ps1` and safe `reset-dataset.ps1`).
+- Added 30 end-to-end test scenarios (`context-for-ai-agent/testing/test-scenarios/test-cases.md`) and phased test execution plan (`context-for-ai-agent/testing/execution-plan/test-execution-plan.md`).
+- Added live browser end-to-end testing report (`context-for-ai-agent/testing/reports/testing-report-2026-12-30.md`) documenting 25/28 passed test cases, post-transaction PostgreSQL verification, and 3 newly discovered bugs (`BUG-TEST-01` Critical waste input validation, `BUG-TEST-02` Manager notifications panel, `BUG-TEST-03` Orders history 20-item cap).
+
+## [0.10.6] - 2027-01-01
+
+### Fixed
+
+- Isolated automated test database configuration in `phpunit.xml` and `.github/workflows/tests.yml` to `FoodwasteReductionSystem_testing` and documented it in `README.md` (Issue #20).
+- Validated usable ingredient stock availability on order creation (`POST /api/orders`) via `Order::cekKekuranganBahan()`, returning HTTP 422 with shortage details and rolling back when stock is insufficient (Issue #26).
+- Aligned role-based empty state copy and action labels in `resources/js/pages/frs/purchasing.tsx` so Purchasing Staff is not directed to hidden tabs/forms and Manager sees `Buat Purchase Plan` instead of `Ajukan ke Manager` (Issue #27).
+- Added server-side status/search filtering and frontend pagination controls to the Order History tab in `OrderController::index()` and `resources/js/pages/frs/orders.tsx`, displaying the total order count instead of capping at 20 items (Issue #28).

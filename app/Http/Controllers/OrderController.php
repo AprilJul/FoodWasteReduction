@@ -17,7 +17,19 @@ class OrderController extends Controller
     {
         $this->authorizeRoles($request, Role::KASIR, Role::KITCHEN_STAFF, Role::MANAGER);
 
-        return response()->json(DB::table('orders')->orderByDesc('tanggal_waktu')->paginate(20));
+        $query = DB::table('orders')->orderByDesc('tanggal_waktu');
+
+        $status = $request->string('status')->trim()->upper()->toString();
+        if ($status !== '' && $status !== 'SEMUA') {
+            $query->where('status_pesanan', $status);
+        }
+
+        $search = $request->string('search')->trim()->toString();
+        if ($search !== '') {
+            $query->where('order_id', 'ilike', "%{$search}%");
+        }
+
+        return response()->json($query->paginate(20));
     }
 
     public function store(StoreOrderRequest $request): JsonResponse
@@ -34,20 +46,35 @@ class OrderController extends Controller
             }
         }
 
-        $order = DB::transaction(function () use ($data, $request) {
-            DB::table('orders')->insert([
-                'order_id' => $data['order_id'], 'tanggal_waktu' => $data['tanggal_waktu'],
-                'status_pesanan' => 'MENUNGGU', 'created_by' => $request->user()->id,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-            foreach ($data['details'] as $detail) {
-                DB::table('order_details')->insert($detail + [
-                    'order_id' => $data['order_id'], 'created_at' => now(), 'updated_at' => now(),
-                ]);
-            }
+        $shortages = [];
 
-            return DB::table('orders')->where('order_id', $data['order_id'])->first();
-        });
+        try {
+            $order = DB::transaction(function () use ($data, $request, &$shortages) {
+                $createdOrder = Order::query()->create([
+                    'order_id' => $data['order_id'],
+                    'tanggal_waktu' => $data['tanggal_waktu'],
+                    'status_pesanan' => 'MENUNGGU',
+                    'created_by' => $request->user()->id,
+                ]);
+
+                foreach ($data['details'] as $detail) {
+                    $createdOrder->daftarDetail()->create($detail);
+                }
+
+                $shortages = $createdOrder->cekKekuranganBahan();
+                if ($shortages !== []) {
+                    throw new DomainException($this->formatShortageMessage($shortages));
+                }
+
+                return $createdOrder;
+            });
+        } catch (DomainException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => ['details' => [$e->getMessage()]],
+                'shortages' => $shortages,
+            ], 422);
+        }
 
         return response()->json($order, 201);
     }
@@ -116,5 +143,25 @@ class OrderController extends Controller
         }
 
         return response()->json($order->fresh());
+    }
+
+    /**
+     * @param  array<int, array{ingredient_id: string, nama_bahan: string, dibutuhkan: float, tersedia: float, satuan: string}>  $shortages
+     */
+    private function formatShortageMessage(array $shortages): string
+    {
+        $details = array_map(
+            static fn (array $item): string => sprintf(
+                '%s (butuh %s %s, tersedia %s %s)',
+                $item['nama_bahan'],
+                rtrim(rtrim(number_format($item['dibutuhkan'], 4, '.', ''), '0'), '.'),
+                $item['satuan'],
+                rtrim(rtrim(number_format($item['tersedia'], 4, '.', ''), '0'), '.'),
+                $item['satuan'],
+            ),
+            $shortages,
+        );
+
+        return 'Stok bahan baku tidak mencukupi: '.implode(', ', $details).'.';
     }
 }

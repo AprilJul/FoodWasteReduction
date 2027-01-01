@@ -50,6 +50,15 @@ type OrderDetail = {
 
 type OrderView = Order & { details: OrderDetail[] };
 type PageData<T> = { data: T[] };
+type PaginatedData<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+};
 
 type CartItem = {
     menu: Menu;
@@ -103,6 +112,12 @@ export default function OrdersPage() {
     }, [urlTab, canCreate]);
 
     const [orders, setOrders] = useState<Order[]>([]);
+    const [orderPage, setOrderPage] = useState(1);
+    const [orderLastPage, setOrderLastPage] = useState(1);
+    const [orderTotal, setOrderTotal] = useState(0);
+    const [orderFrom, setOrderFrom] = useState<number | null>(null);
+    const [orderTo, setOrderTo] = useState<number | null>(null);
+    const [orderSearch, setOrderSearch] = useState('');
     const [menus, setMenus] = useState<Menu[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState<
@@ -121,22 +136,48 @@ export default function OrdersPage() {
         return () => window.clearInterval(timer);
     }, []);
 
-    const load = useCallback(async () => {
+    const loadOrders = useCallback(async () => {
         try {
-            const orderData = await frsApi<PageData<Order>>('/api/orders');
-            setOrders(orderData.data);
-            if (canCreate) {
-                const menuData = await frsApi<PageData<Menu>>('/api/menus');
-                setMenus(menuData.data.filter((menu) => menu.status_aktif));
+            const params = new URLSearchParams();
+            params.set('page', String(orderPage));
+            if (statusFilter !== 'SEMUA') {
+                params.set('status', statusFilter);
             }
+            if (orderSearch.trim() !== '') {
+                params.set('search', orderSearch.trim());
+            }
+
+            const orderData = await frsApi<PaginatedData<Order>>(
+                `/api/orders?${params.toString()}`,
+            );
+            setOrders(orderData.data);
+            setOrderPage(orderData.current_page);
+            setOrderLastPage(orderData.last_page);
+            setOrderTotal(orderData.total);
+            setOrderFrom(orderData.from);
+            setOrderTo(orderData.to);
+        } catch (reason) {
+            setError(errorMessage(reason));
+        }
+    }, [orderPage, orderSearch, statusFilter]);
+
+    const loadMenus = useCallback(async () => {
+        if (!canCreate) return;
+        try {
+            const menuData = await frsApi<PageData<Menu>>('/api/menus');
+            setMenus(menuData.data.filter((menu) => menu.status_aktif));
         } catch (reason) {
             setError(errorMessage(reason));
         }
     }, [canCreate]);
 
     useEffect(() => {
-        void load();
-    }, [load]);
+        void loadOrders();
+    }, [loadOrders]);
+
+    useEffect(() => {
+        void loadMenus();
+    }, [loadMenus]);
 
     const filteredMenus = useMemo(() => {
         return menus.filter((menu) => {
@@ -225,7 +266,8 @@ export default function OrdersPage() {
             setMessage(
                 `Transaksi ${orderId} berhasil dicatat dan diteruskan ke dapur (Status: MENUNGGU).`,
             );
-            await load();
+            setOrderPage(1);
+            await loadOrders();
         } catch (reason) {
             setError(errorMessage(reason));
         } finally {
@@ -258,7 +300,7 @@ export default function OrdersPage() {
             setMessage(
                 `Status pesanan ${orderId} diperbarui menjadi ${response.status_pesanan}.`,
             );
-            await load();
+            await loadOrders();
             if (selectedOrder?.order_id === orderId) {
                 await openOrder(response);
             }
@@ -345,7 +387,7 @@ export default function OrdersPage() {
                                         }`}
                                     >
                                         <ReceiptText className="size-3.5" />
-                                        Riwayat ({orders.length})
+                                        Riwayat ({orderTotal})
                                     </button>
                                 </div>
                             )}
@@ -642,27 +684,45 @@ export default function OrdersPage() {
                                     </div>
                                 </div>
 
-                                <div className="flex flex-wrap gap-1.5">
-                                    {[
-                                        'SEMUA',
-                                        'MENUNGGU',
-                                        'DIPROSES',
-                                        'SELESAI',
-                                        'BATAL',
-                                    ].map((st) => (
-                                        <button
-                                            key={st}
-                                            type="button"
-                                            onClick={() => setStatusFilter(st)}
-                                            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                                                statusFilter === st
-                                                    ? 'bg-[#1f5a37] text-white'
-                                                    : 'bg-[#f1f5f0] text-[#4c5d52] hover:bg-[#e5eee3]'
-                                            }`}
-                                        >
-                                            {st}
-                                        </button>
-                                    ))}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <div className="relative">
+                                        <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#738378]" />
+                                        <Input
+                                            value={orderSearch}
+                                            onChange={(e) => {
+                                                setOrderSearch(e.target.value);
+                                                setOrderPage(1);
+                                            }}
+                                            placeholder="Cari ID pesanan..."
+                                            aria-label="Cari ID pesanan"
+                                            className="h-8 w-44 rounded-lg border-[#dce4da] bg-white pl-8 text-xs"
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {[
+                                            'SEMUA',
+                                            'MENUNGGU',
+                                            'DIPROSES',
+                                            'SELESAI',
+                                            'BATAL',
+                                        ].map((st) => (
+                                            <button
+                                                key={st}
+                                                type="button"
+                                                onClick={() => {
+                                                    setStatusFilter(st);
+                                                    setOrderPage(1);
+                                                }}
+                                                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                                                    statusFilter === st
+                                                        ? 'bg-[#1f5a37] text-white'
+                                                        : 'bg-[#f1f5f0] text-[#4c5d52] hover:bg-[#e5eee3]'
+                                                }`}
+                                            >
+                                                {st}
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
                             </div>
 
@@ -769,18 +829,24 @@ export default function OrdersPage() {
                                         icon={ShoppingBag}
                                         title="Belum ada pesanan pada filter ini"
                                         description={
-                                            statusFilter === 'SEMUA'
+                                            statusFilter === 'SEMUA' &&
+                                            orderSearch.trim() === ''
                                                 ? 'Pesanan yang diinput oleh Kasir akan muncul secara otomatis di daftar ini.'
-                                                : 'Tidak ada pesanan dengan status tersebut saat ini. Pilih filter "Semua" untuk melihat seluruh pesanan.'
+                                                : 'Tidak ada pesanan yang cocok dengan filter saat ini. Reset filter untuk melihat seluruh pesanan.'
                                         }
                                         action={
-                                            statusFilter !== 'SEMUA' && (
+                                            (statusFilter !== 'SEMUA' ||
+                                                orderSearch.trim() !== '') && (
                                                 <Button
                                                     type="button"
                                                     variant="outline"
-                                                    onClick={() =>
-                                                        setStatusFilter('SEMUA')
-                                                    }
+                                                    onClick={() => {
+                                                        setStatusFilter(
+                                                            'SEMUA',
+                                                        );
+                                                        setOrderSearch('');
+                                                        setOrderPage(1);
+                                                    }}
                                                     className="h-9 rounded-xl text-xs font-semibold"
                                                 >
                                                     Tampilkan Semua Pesanan
@@ -790,6 +856,54 @@ export default function OrdersPage() {
                                     />
                                 )}
                             </div>
+
+                            {orderTotal > 0 && (
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ec] bg-[#fafcfa] px-5 py-3 text-xs text-[#55665b]">
+                                    <span>
+                                        Menampilkan {orderFrom ?? 0}–
+                                        {orderTo ?? 0} dari {orderTotal} pesanan
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={orderPage <= 1}
+                                            onClick={() =>
+                                                setOrderPage((p) =>
+                                                    Math.max(1, p - 1),
+                                                )
+                                            }
+                                            className="h-8 rounded-lg border-[#dce4da] text-xs"
+                                        >
+                                            Sebelumnya
+                                        </Button>
+                                        <span className="font-semibold text-[#17241b]">
+                                            Halaman {orderPage} /{' '}
+                                            {orderLastPage}
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={
+                                                orderPage >= orderLastPage
+                                            }
+                                            onClick={() =>
+                                                setOrderPage((p) =>
+                                                    Math.min(
+                                                        orderLastPage,
+                                                        p + 1,
+                                                    ),
+                                                )
+                                            }
+                                            className="h-8 rounded-lg border-[#dce4da] text-xs"
+                                        >
+                                            Berikutnya
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* Right: Order Detail Drawer Card */}
