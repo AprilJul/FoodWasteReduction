@@ -285,7 +285,7 @@ export default function PurchasingPage() {
                 }),
             });
             setSelectedRecommendations([]);
-            setMessage('Purchase plan berhasil diajukan ke Manager.');
+            setMessage('Purchase plan berhasil dibuat.');
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -914,7 +914,7 @@ export default function PurchasingPage() {
                                             className="h-10 rounded-xl bg-[#1f5a37] px-5 text-sm font-semibold text-white hover:bg-[#17462a]"
                                         >
                                             <Send className="size-4" />
-                                            Ajukan ke Manager
+                                            Buat Purchase Plan
                                         </Button>
                                     )}
                                 </div>
@@ -1008,17 +1008,29 @@ export default function PurchasingPage() {
                             ))}
                             {plans.length === 0 && (
                                 <EmptyState
-                                    title="Belum ada purchase plan yang diajukan"
-                                    description="Pilih rekomendasi bahan baku pada tab Rekomendasi Pembelian, lalu ajukan sebagai purchase plan untuk ditinjau Manager."
+                                    title={
+                                        canManage
+                                            ? 'Belum ada purchase plan yang dibuat'
+                                            : 'Belum ada rencana pembelian disetujui'
+                                    }
+                                    description={
+                                        canManage
+                                            ? 'Pilih rekomendasi bahan baku pada tab Rekomendasi, lalu buat purchase plan untuk ditinjau.'
+                                            : 'Rencana pembelian yang telah dibuat dan disetujui oleh Manager akan tampil di sini sebagai acuan pencatatan Purchase Order.'
+                                    }
                                     action={
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onClick={() => setActiveTab('plan')}
-                                            className="h-9 rounded-xl text-xs font-semibold"
-                                        >
-                                            Buka Rekomendasi Pembelian
-                                        </Button>
+                                        canManage ? (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    setActiveTab('plan')
+                                                }
+                                                className="h-9 rounded-xl text-xs font-semibold"
+                                            >
+                                                Buka Rekomendasi Pembelian
+                                            </Button>
+                                        ) : undefined
                                     }
                                 />
                             )}
@@ -1393,7 +1405,11 @@ export default function PurchasingPage() {
                                     <EmptyState
                                         compact
                                         title="Belum ada jadwal tinjau pembelian"
-                                        description="Atur hari tinjau pembelian melalui formulir di atas agar siklus pengadaan bahan baku berjalan teratur."
+                                        description={
+                                            canManage
+                                                ? 'Atur hari tinjau pembelian melalui formulir di atas agar siklus pengadaan bahan baku berjalan teratur.'
+                                                : 'Jadwal tinjau pembelian belum diatur oleh Manager. Jadwal siklus pengadaan akan tampil di sini setelah dikonfigurasi.'
+                                        }
                                     />
                                 )}
                             </div>

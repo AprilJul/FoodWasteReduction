@@ -48,6 +48,10 @@ Registrasi memakai Laravel Fortify dan meminta verifikasi email sebelum fitur op
 
 Untuk pemeriksaan lokal, jalankan `php artisan db:seed`. Seeder hanya berjalan pada environment `local` dan membuat empat akun terverifikasi: `manager@frs.local`, `kasir@frs.local`, `kitchen@frs.local`, dan `purchasing@frs.local`. Password default semuanya `FoodWasteDemo2026!`; sebelum dipakai di jaringan bersama, ubah nilai `FRS_DEMO_PASSWORD` di `.env` lalu jalankan seeder lagi. Akun yang dibuat melalui halaman registrasi tetap ber-role `KASIR` dan mengikuti alur verifikasi email.
 
+### Menjalankan pengujian otomatis
+
+Konfigurasi `phpunit.xml` menggunakan database PostgreSQL terpisah bernama `FoodwasteReductionSystem_testing` agar eksekusi `php artisan test` atau `composer ci:check` tidak menghapus data pada database pengembangan lokal (`FoodwasteReductionSystem`). Pastikan database `FoodwasteReductionSystem_testing` sudah dibuat di PostgreSQL sebelum menjalankan test suite.
+
 ## Model data
 
 Skema ERD proposal memiliki 13 entitas: `menus`, `ingredients`, `recipe_details`, `orders`, `order_details`, `menu_predictions`, `inventory_batches`, `suppliers`, `purchases`, `purchase_details`, `purchase_schedules`, `purchase_recommendations`, dan `waste_records`. Untuk class diagram juga tersedia tabel pendukung `purchase_plans`, `special_days`, `user_notifications`, serta kolom role dan pencatatan aktor. Foreign key dan indeks dasar dibuat melalui migration Laravel agar skema dapat dipakai pada PostgreSQL, SQLite, maupun MySQL.

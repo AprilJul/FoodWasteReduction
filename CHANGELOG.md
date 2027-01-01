@@ -317,3 +317,12 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Fixed
 
 - Fixed HTML5 `min`/`step` validation conflict (`min="0.0001"` with `step="0.01"`) on the Food Waste quantity input in `resources/js/pages/frs/inventory.tsx` and the Purchase Order quantity input in `resources/js/pages/frs/purchasing.tsx` by setting `step="any"`, allowing normal decimal and integer quantities (e.g. `0.2`, `0.5`, `1`, `2.5`) to submit without browser validation errors (Issue #19).
+
+## [0.10.13] - 2027-01-01
+
+### Fixed
+
+- Isolated automated test database configuration in `phpunit.xml` and `.github/workflows/tests.yml` to `FoodwasteReductionSystem_testing` and documented it in `README.md` (Issue #20).
+- Validated usable ingredient stock availability on order creation (`POST /api/orders`) via `Order::cekKekuranganBahan()`, returning HTTP 422 with shortage details and rolling back when stock is insufficient (Issue #26).
+- Aligned role-based empty state copy and action labels in `resources/js/pages/frs/purchasing.tsx` so Purchasing Staff is not directed to hidden tabs/forms and Manager sees `Buat Purchase Plan` instead of `Ajukan ke Manager` (Issue #27).
+- Added server-side status/search filtering and frontend pagination controls to the Order History tab in `OrderController::index()` and `resources/js/pages/frs/orders.tsx`, displaying the total order count instead of capping at 20 items (Issue #28).
