@@ -15,7 +15,6 @@ import {
     Leaf,
     Printer,
     Save,
-    Send,
     ShoppingCart,
     Store,
     Trash2,
@@ -114,6 +113,15 @@ type Props = {
     expiringBatches: ExpiringBatch[];
     usableBatches: UsableBatch[];
     recommendations: Recommendation[];
+    approvedPlans?: Array<{
+        id: number;
+        status: string;
+        tanggal_evaluasi: string;
+        periode_mulai: string;
+        periode_selesai: string;
+        tanggal_beli_disarankan: string | null;
+        tanggal_beli_disetujui: string | null;
+    }>;
     chartSeries: ChartPoint[];
     chartSummary?: ChartSummary;
     topWasteMenus: TopWasteMenu[];
@@ -139,6 +147,7 @@ export default function Dashboard({
     expiringBatches,
     usableBatches,
     recommendations,
+    approvedPlans = [],
     chartSeries,
     chartSummary,
     topWasteMenus,
@@ -168,18 +177,6 @@ export default function Dashboard({
     const [wasteReason, setWasteReason] = useState('');
     const [customReason, setCustomReason] = useState('');
     const [busyWaste, setBusyWaste] = useState(false);
-
-    // Purchasing quick plan selection
-    const availableRecommendations = useMemo(
-        () => recommendations.filter((item) => item.purchase_plan_id === null),
-        [recommendations],
-    );
-    const [selectedRecs, setSelectedRecs] = useState<string[]>(() =>
-        availableRecommendations[0]
-            ? [availableRecommendations[0].recommendation_id]
-            : [],
-    );
-    const [busyPlan, setBusyPlan] = useState(false);
 
     // Manager User Role panel (when ?tab=users)
     const [users, setUsers] = useState<StaffUser[]>([]);
@@ -240,35 +237,6 @@ export default function Dashboard({
             setError(errorMessage(reason));
         } finally {
             setBusyWaste(false);
-        }
-    }
-
-    async function submitQuickPlan() {
-        if (selectedRecs.length === 0) return;
-        setBusyPlan(true);
-        setError('');
-        setNotice('');
-        const today = new Date().toISOString().slice(0, 10);
-        const end = new Date(Date.now() + 6 * 86_400_000)
-            .toISOString()
-            .slice(0, 10);
-        try {
-            await frsApi('/api/purchase-plans', {
-                method: 'POST',
-                body: JSON.stringify({
-                    tanggal_evaluasi: today,
-                    periode_mulai: today,
-                    periode_selesai: end,
-                    recommendation_ids: selectedRecs,
-                }),
-            });
-            setSelectedRecs([]);
-            setNotice('Purchase plan berhasil diajukan ke Manager.');
-            router.reload({ only: ['summary', 'recommendations'] });
-        } catch (reason) {
-            setError(errorMessage(reason));
-        } finally {
-            setBusyPlan(false);
         }
     }
 
@@ -627,10 +595,6 @@ export default function Dashboard({
     // ROLE 2: PURCHASING STAFF DASHBOARD (Reference Panel 5 summary)
     // ------------------------------------------------------------------
     if (role === 'PURCHASING_STAFF') {
-        const selectedEstimate = availableRecommendations
-            .filter((item) => selectedRecs.includes(item.recommendation_id))
-            .reduce((sum, item) => sum + item.estimasi_biaya, 0);
-
         return (
             <>
                 <Head title="Dashboard Purchasing" />
@@ -680,203 +644,71 @@ export default function Dashboard({
                         />
                     </section>
 
-                    {/* Quick Rekomendasi Pembelian Table matching Panel 5 */}
+                    {/* Approved Purchase Plans ready for Purchase Order */}
                     <section className="frs-panel overflow-hidden">
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ec] px-5 py-4">
                             <div>
                                 <h2 className="text-base font-bold text-[#17241b]">
-                                    Rekomendasi Pembelian{' '}
-                                    <span className="font-normal text-[#617267]">
-                                        (Berdasarkan Prediksi Menu)
-                                    </span>
+                                    Rencana Pembelian Disetujui
                                 </h2>
+                                <p className="text-xs text-[#647569]">
+                                    Purchase plan yang telah disetujui Manager
+                                    dan siap dicatat sebagai Purchase Order
+                                </p>
                             </div>
                             <Link
-                                href="/purchasing"
-                                className="text-xs font-semibold text-[#1f5a37] hover:underline"
+                                href="/purchasing?tab=purchases"
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1f5a37] px-3.5 text-xs font-semibold text-white transition hover:bg-[#17462a]"
                             >
-                                Buka Halaman Purchase Plan →
+                                Catat Purchase Order →
                             </Link>
                         </div>
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[680px] text-left text-sm">
-                                <thead className="bg-[#f7f9f6] text-xs font-semibold text-[#5d6e63]">
-                                    <tr>
-                                        <th className="w-12 px-5 py-3">
-                                            <input
-                                                id="dashboard-select-all-recs"
-                                                name="select_all_recommendations"
-                                                type="checkbox"
-                                                aria-label="Pilih semua rekomendasi"
-                                                checked={
-                                                    availableRecommendations.length >
-                                                        0 &&
-                                                    selectedRecs.length ===
-                                                        availableRecommendations.length
-                                                }
-                                                onChange={(e) =>
-                                                    setSelectedRecs(
-                                                        e.target.checked
-                                                            ? availableRecommendations.map(
-                                                                  (r) =>
-                                                                      r.recommendation_id,
-                                                              )
-                                                            : [],
-                                                    )
-                                                }
-                                                className="size-4 rounded accent-[#1f5a37]"
-                                            />
-                                        </th>
-                                        <th className="px-3 py-3">
-                                            Bahan Baku
-                                        </th>
-                                        <th className="px-4 py-3 text-right">
-                                            Kebutuhan Prediksi
-                                        </th>
-                                        <th className="px-4 py-3 text-right">
-                                            Stok Saat Ini
-                                        </th>
-                                        <th className="px-4 py-3 text-right">
-                                            Kebutuhan Beli
-                                        </th>
-                                        <th className="px-5 py-3 text-right">
-                                            Estimasi Biaya
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#edf1ec]">
-                                    {availableRecommendations.map((item) => {
-                                        const checked = selectedRecs.includes(
-                                            item.recommendation_id,
-                                        );
-                                        const visual = getIngredientVisual(
-                                            item.nama_bahan,
-                                        );
-                                        return (
-                                            <tr
-                                                key={item.recommendation_id}
-                                                className={
-                                                    checked
-                                                        ? 'bg-[#f4f9f3]'
-                                                        : 'hover:bg-[#fafcfa]'
-                                                }
-                                            >
-                                                <td className="px-5 py-3.5">
-                                                    <input
-                                                        id={`dashboard-rec-${item.recommendation_id}`}
-                                                        name="recommendation_ids[]"
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() =>
-                                                            setSelectedRecs(
-                                                                (prev) =>
-                                                                    prev.includes(
-                                                                        item.recommendation_id,
-                                                                    )
-                                                                        ? prev.filter(
-                                                                              (
-                                                                                  id,
-                                                                              ) =>
-                                                                                  id !==
-                                                                                  item.recommendation_id,
-                                                                          )
-                                                                        : [
-                                                                              ...prev,
-                                                                              item.recommendation_id,
-                                                                          ],
-                                                            )
-                                                        }
-                                                        className="size-4 rounded accent-[#1f5a37]"
-                                                    />
-                                                </td>
-                                                <td className="px-3 py-3.5">
-                                                    <div className="flex items-center gap-3">
-                                                        <span
-                                                            className={`flex size-8 items-center justify-center rounded-lg text-base ${visual.bg}`}
-                                                        >
-                                                            {visual.emoji}
-                                                        </span>
-                                                        <span className="font-semibold text-[#17241b]">
-                                                            {item.nama_bahan}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-3.5 text-right text-[#35463b]">
-                                                    {formatIdNumber(
-                                                        item.kebutuhan_siklus,
-                                                    )}{' '}
-                                                    {item.satuan}
-                                                </td>
-                                                <td className="px-4 py-3.5 text-right text-[#35463b]">
-                                                    {formatIdNumber(
-                                                        item.stok_layak_pakai,
-                                                    )}{' '}
-                                                    {item.satuan}
-                                                </td>
-                                                <td className="px-4 py-3.5 text-right font-semibold text-[#1f5a37]">
-                                                    {formatIdNumber(
-                                                        item.jumlah_disarankan,
-                                                    )}{' '}
-                                                    {item.satuan}
-                                                </td>
-                                                <td className="px-5 py-3.5 text-right font-semibold text-[#17241b]">
-                                                    {item.estimasi_biaya > 0
-                                                        ? formatRupiah(
-                                                              item.estimasi_biaya,
-                                                          )
-                                                        : '—'}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                    {availableRecommendations.length === 0 && (
-                                        <tr>
-                                            <td
-                                                colSpan={6}
-                                                className="px-5 py-10 text-center text-sm text-[#6b7c71]"
-                                            >
-                                                Belum ada rekomendasi pembelian
-                                                yang menunggu pengajuan.{' '}
-                                                <Link
-                                                    href="/purchasing"
-                                                    className="font-semibold text-[#1f5a37] underline"
-                                                >
-                                                    Buat evaluasi baru
-                                                </Link>
-                                                .
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#edf1ec] bg-[#fafcfa] px-5 py-4">
-                            <span className="text-sm font-medium text-[#4d5f53]">
-                                {selectedRecs.length} item dipilih
-                            </span>
-                            <div className="flex flex-wrap items-center gap-4">
-                                <span className="text-sm text-[#4d5f53]">
-                                    Total Estimasi:{' '}
-                                    <strong className="text-base text-[#17241b]">
-                                        {formatRupiah(selectedEstimate)}
-                                    </strong>
-                                </span>
-                                <Button
-                                    type="button"
-                                    disabled={
-                                        busyPlan || selectedRecs.length === 0
-                                    }
-                                    onClick={() => void submitQuickPlan()}
-                                    className="h-10 rounded-xl bg-[#1f5a37] px-5 text-sm font-semibold text-white hover:bg-[#17462a]"
+                        <div className="divide-y divide-[#edf1ec]">
+                            {approvedPlans.map((plan) => (
+                                <div
+                                    key={plan.id}
+                                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm"
                                 >
-                                    <Send className="size-4" />
-                                    {busyPlan
-                                        ? 'Mengajukan...'
-                                        : 'Ajukan ke Manager'}
-                                </Button>
-                            </div>
+                                    <div>
+                                        <p className="font-bold text-[#17241b]">
+                                            Purchase Plan #{plan.id}
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-[#647569]">
+                                            Periode{' '}
+                                            {formatIdDate(plan.periode_mulai)} –{' '}
+                                            {formatIdDate(plan.periode_selesai)}
+                                            {plan.tanggal_beli_disetujui
+                                                ? ` · Tanggal beli ${formatIdDate(plan.tanggal_beli_disetujui)}`
+                                                : ''}
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="rounded-full bg-[#e8f4e7] px-3 py-1 text-xs font-semibold text-[#1f5a37]">
+                                            {plan.status}
+                                        </span>
+                                        <Link
+                                            href="/purchasing?tab=purchases"
+                                            className="rounded-lg border border-[#dce4da] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f5a37] transition hover:bg-[#ebf3e9]"
+                                        >
+                                            Proses PO
+                                        </Link>
+                                    </div>
+                                </div>
+                            ))}
+                            {approvedPlans.length === 0 && (
+                                <div className="px-5 py-10 text-center text-sm text-[#6b7c71]">
+                                    Belum ada Purchase Plan berstatus DISETUJUI
+                                    saat ini.{' '}
+                                    <Link
+                                        href="/purchasing?tab=plans"
+                                        className="font-semibold text-[#1f5a37] underline"
+                                    >
+                                        Lihat daftar rencana pembelian
+                                    </Link>
+                                    .
+                                </div>
+                            )}
                         </div>
                     </section>
 
