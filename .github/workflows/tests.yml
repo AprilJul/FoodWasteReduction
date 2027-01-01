@@ -17,13 +17,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: FoodwasteReductionSystem
+          POSTGRES_DB: FoodwasteReductionSystem_testing
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U postgres -d FoodwasteReductionSystem"
+          --health-cmd="pg_isready -U postgres -d FoodwasteReductionSystem_testing"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -32,7 +32,7 @@ jobs:
       DB_CONNECTION: pgsql
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
-      DB_DATABASE: FoodwasteReductionSystem
+      DB_DATABASE: FoodwasteReductionSystem_testing
       DB_USERNAME: postgres
       DB_PASSWORD: password
 
