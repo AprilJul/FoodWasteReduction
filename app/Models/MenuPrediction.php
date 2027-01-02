@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
@@ -106,7 +107,13 @@ class MenuPrediction extends Model
             $daysCounted++;
         }
 
-        $overallDailyAverage = $daysCounted > 0 ? $total / $daysCounted : 0.0;
+        if ($daysCounted === 0 || $level === null) {
+            throw ValidationException::withMessages([
+                'history' => 'Belum ada penjualan selesai di luar hari khusus untuk menu ini.',
+            ]);
+        }
+
+        $overallDailyAverage = $total / $daysCounted;
         $targetWeekday = $target->dayOfWeek;
         $targetWeekdayCount = $weekdayCounts[$targetWeekday];
         $weekdayAverage = $targetWeekdayCount > 0
@@ -115,10 +122,10 @@ class MenuPrediction extends Model
         $rawWeekdayIndex = $overallDailyAverage > 0 ? $weekdayAverage / $overallDailyAverage : 1.0;
         $shrinkWeight = $targetWeekdayCount / ($targetWeekdayCount + 2.0);
         $weekdayIndex = (1.0 - $shrinkWeight) * 1.0 + $shrinkWeight * $rawWeekdayIndex;
-        $prediction = max(0.0, (float) ($level ?? 0.0) * $weekdayIndex);
+        $prediction = max(0.0, $level * $weekdayIndex);
 
         $this->tanggal_prediksi = Carbon::parse($target->toDateString());
-        $this->level_permintaan = (float) ($level ?? 0.0);
+        $this->level_permintaan = $level;
         $this->indeks_hari = $weekdayIndex;
         $this->prediksi_porsi = $prediction;
 

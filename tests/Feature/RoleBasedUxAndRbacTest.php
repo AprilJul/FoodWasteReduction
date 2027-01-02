@@ -67,16 +67,16 @@ test('purchasing staff can access purchasing and receiving pages and is redirect
     $this->actingAs($purchasing)->from('/forecasts')->get('/menus')->assertRedirect(route('dashboard'));
 });
 
-test('kasir can access dashboard and orders and is redirected from forbidden pages', function () {
+test('kasir can access orders and is redirected away from dashboard and forbidden pages', function () {
     $kasir = makeRoleUser(Role::KASIR);
 
-    $this->actingAs($kasir)->get('/dashboard')->assertOk();
+    $this->actingAs($kasir)->get('/dashboard')->assertRedirect(route('orders'));
     $this->actingAs($kasir)->get('/orders')->assertOk();
 
     $this->actingAs($kasir)->from('/orders')->get('/inventory')->assertRedirect('/orders');
-    $this->actingAs($kasir)->from('/inventory')->get('/purchasing')->assertRedirect(route('dashboard'));
-    $this->actingAs($kasir)->from('/purchasing')->get('/forecasts')->assertRedirect(route('dashboard'));
-    $this->actingAs($kasir)->from('/forecasts')->get('/menus')->assertRedirect(route('dashboard'));
+    $this->actingAs($kasir)->from('/inventory')->get('/purchasing')->assertRedirect(route('orders'));
+    $this->actingAs($kasir)->from('/purchasing')->get('/forecasts')->assertRedirect(route('orders'));
+    $this->actingAs($kasir)->from('/forecasts')->get('/menus')->assertRedirect(route('orders'));
 });
 
 test('backend API enforces strict role boundaries across all four roles', function () {

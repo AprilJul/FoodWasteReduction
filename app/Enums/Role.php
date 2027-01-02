@@ -11,7 +11,10 @@ enum Role: string
 
     public function defaultDashboardRoute(): string
     {
-        return 'dashboard';
+        return match ($this) {
+            self::KASIR => 'orders',
+            default => 'dashboard',
+        };
     }
 
     /** @return list<string> */
@@ -21,7 +24,7 @@ enum Role: string
             self::MANAGER => ['/dashboard', '/forecasts', '/purchasing', '/menus', '/inventory', '/settings/profile', '/settings/security'],
             self::KITCHEN_STAFF => ['/dashboard', '/orders', '/inventory', '/settings/profile', '/settings/security'],
             self::PURCHASING_STAFF => ['/dashboard', '/purchasing', '/inventory', '/settings/profile', '/settings/security'],
-            self::KASIR => ['/dashboard', '/orders', '/settings/profile', '/settings/security'],
+            self::KASIR => ['/orders', '/settings/profile', '/settings/security'],
         };
     }
 

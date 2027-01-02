@@ -11,6 +11,7 @@ use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class IngredientController extends Controller
 {
@@ -40,6 +41,33 @@ class IngredientController extends Controller
         $query->update($data);
 
         return response()->json(DB::table('ingredients')->where('ingredient_id', $ingredientId)->first());
+    }
+
+    public function destroy(Request $request, string $ingredientId): JsonResponse
+    {
+        $this->authorizeRoles($request, Role::MANAGER);
+        $query = DB::table('ingredients')->where('ingredient_id', $ingredientId);
+        abort_unless($query->exists(), 404, 'Bahan baku tidak ditemukan.');
+
+        $inUseTables = [
+            'recipe_details' => 'resep menu',
+            'inventory_batches' => 'batch inventori',
+            'purchase_details' => 'riwayat pembelian',
+            'purchase_recommendations' => 'rekomendasi pembelian',
+            'waste_records' => 'catatan food waste',
+        ];
+
+        foreach ($inUseTables as $table => $label) {
+            if (DB::table($table)->where('ingredient_id', $ingredientId)->exists()) {
+                throw ValidationException::withMessages([
+                    'ingredient_id' => "Bahan baku tidak dapat dihapus karena masih digunakan pada {$label}.",
+                ]);
+            }
+        }
+
+        $query->delete();
+
+        return response()->json(['deleted' => true, 'ingredient_id' => $ingredientId]);
     }
 
     public function usableStock(Request $request, string $ingredientId): JsonResponse

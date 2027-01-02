@@ -404,3 +404,21 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Fixed
 
 - Normalized mixed-unit (`g`/`gr`/`gram`/`ml` → `/1000`, `mg` → `/1000000`, `ons` → `/10`) food waste quantities in the `Total Food Waste Tercatat` KPI card in `resources/js/pages/frs/inventory.tsx` to match `DashboardMetricsService` (Issue #47).
+
+## [0.12.0] - 2027-01-02
+
+### Added
+
+- Added `DELETE /api/ingredients/{ingredientId}` (`IngredientController::destroy()`) restricted to `MANAGER` with foreign-key reference checks returning HTTP `422` when an ingredient is still linked to recipes, batches, purchases, recommendations, or waste records, plus a delete action button in `resources/js/pages/frs/inventory.tsx` (Issue #53).
+- Added regression tests covering Issues #48, #49, #50, #53, #55, and #58 in `tests/Feature/AssignedIssuesResolutionTest.php`.
+
+### Changed
+
+- Removed the `Dashboard` navigation item for `KASIR` in `resources/js/components/app-sidebar.tsx`, updated `Role::KASIR` default route and allowed paths to `/orders`, redirected `KASIR` requests on `/dashboard` to `/orders` in `DashboardController`, and configured role-aware login redirection in `FortifyServiceProvider` (Issue #55).
+- Hardened `PURCHASING_STAFF` Purchase Plan visibility and authorization by hiding `plansPending` from Purchasing Staff metrics in `DashboardMetricsService` alongside server-side `DISETUJUI`-only filtering and `403` enforcement in `PurchasePlanController` (Issue #58).
+
+### Fixed
+
+- Aligned `GeminiMenuPredictor::buildContext()` to query the strictly historical 56-day sales window (`subDays(56)` to `subDay()`), bounded `waste_records` to `[t-30, t-1]`, and normalized mixed ingredient units (`g`/`gr`/`gram`/`ml`/`mg`/`ons`) before serializing prompt context (Issue #48).
+- Updated `DashboardMetricsService::forUser()` Prediction vs Actual aggregation to filter strictly `SELESAI` orders, pair actual sales per `(date, menu_id)` on each predicted day, and include zero-valued predictions in `comparedDays`, `avgAbsError`, and `avgPctError` (Issue #49).
+- Guarded `ExponentialSmoothingPredictor::predict()` and `MenuPrediction::jalankanPrediksi()` to throw a `ValidationException` when all completed historical sales within the 56-day window fall on `SpecialDay` dates (Issue #50).

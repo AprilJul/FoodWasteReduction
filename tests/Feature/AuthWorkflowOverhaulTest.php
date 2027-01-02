@@ -31,11 +31,11 @@ class AuthWorkflowOverhaulTest extends TestCase
         ])->assertSessionHasErrors('name');
         $this->assertGuest();
 
-        // Valid name + password should succeed
+        // Valid name + password should succeed (Kasir lands on /orders POS)
         $this->post('/login', [
             'name' => $user->name,
             'password' => 'Password123!',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect('/orders');
         $this->assertAuthenticatedAs($user);
     }
 

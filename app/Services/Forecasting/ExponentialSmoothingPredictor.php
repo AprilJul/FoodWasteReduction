@@ -68,7 +68,13 @@ final class ExponentialSmoothingPredictor implements MenuPredictorInterface
             $daysCounted++;
         }
 
-        $overallDailyAverage = $daysCounted > 0 ? $total / $daysCounted : 0.0;
+        if ($daysCounted === 0 || $level === null) {
+            throw ValidationException::withMessages([
+                'history' => 'Belum ada penjualan selesai di luar hari khusus untuk menu ini.',
+            ]);
+        }
+
+        $overallDailyAverage = $total / $daysCounted;
         $targetWeekday = $target->dayOfWeek;
         $targetWeekdayCount = $weekdayCounts[$targetWeekday];
         $weekdayAverage = $targetWeekdayCount > 0
@@ -78,10 +84,10 @@ final class ExponentialSmoothingPredictor implements MenuPredictorInterface
         // Shrink weekday index toward 1.0 when sample size for that weekday is small to avoid overfitting.
         $shrinkWeight = $targetWeekdayCount / ($targetWeekdayCount + 2.0);
         $weekdayIndex = (1.0 - $shrinkWeight) * 1.0 + $shrinkWeight * $rawWeekdayIndex;
-        $prediction = max(0.0, (float) ($level ?? 0.0) * $weekdayIndex);
+        $prediction = max(0.0, $level * $weekdayIndex);
 
         return new PredictionResult(
-            levelPermintaan: (float) ($level ?? 0.0),
+            levelPermintaan: $level,
             indeksHari: $weekdayIndex,
             prediksiPorsi: $prediction,
             source: 'baseline',

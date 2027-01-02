@@ -108,34 +108,39 @@ class DashboardMetricsService
         $efficiency = $stockDenominator > 0 ? round(max(0.0, min(100.0, 100.0 - $wasteRate)), 1) : 100.0;
 
         // Build daily actual vs prediction chart series for the last 14 days.
-        // Compare apples-to-apples: when predictions exist in the window, compare actual sales
-        // for the same set of predicted menus so unpredicted menus do not distort the gap.
+        // Compare apples-to-apples per (date, menu_id) using completed (SELESAI) orders only,
+        // so partial menu coverage or pending orders do not distort the accuracy metrics.
         $chartStart = $now->copy()->subDays(13)->startOfDay();
-        $predictedMenuIds = DB::table('menu_predictions')
+        $predRows = DB::table('menu_predictions')
             ->whereBetween('tanggal_prediksi', [$chartStart->toDateString(), $now->toDateString()])
-            ->distinct()
-            ->pluck('menu_id')
-            ->all();
+            ->get(['tanggal_prediksi', 'menu_id', 'prediksi_porsi']);
 
-        $actualQuery = DB::table('order_details')
-            ->join('orders', 'orders.order_id', '=', 'order_details.order_id')
-            ->where('orders.status_pesanan', '!=', 'BATAL')
-            ->whereBetween('orders.tanggal_waktu', [$chartStart, $now->copy()->endOfDay()]);
-
-        if ($predictedMenuIds !== []) {
-            $actualQuery->whereIn('order_details.menu_id', $predictedMenuIds);
+        /** @var array<string, array<string, float>> $predByDateMenu */
+        $predByDateMenu = [];
+        /** @var array<string, true> $predictedMenuSet */
+        $predictedMenuSet = [];
+        foreach ($predRows as $row) {
+            $dateKey = substr((string) $row->tanggal_prediksi, 0, 10);
+            $menuId = (string) $row->menu_id;
+            $predByDateMenu[$dateKey][$menuId] = (float) $row->prediksi_porsi;
+            $predictedMenuSet[$menuId] = true;
         }
+        $predictedMenuIds = array_keys($predictedMenuSet);
 
-        $actualByDate = $actualQuery
-            ->selectRaw('DATE(orders.tanggal_waktu) as tanggal, SUM(order_details.jumlah_porsi) as total_porsi')
-            ->groupByRaw('DATE(orders.tanggal_waktu)')
-            ->pluck('total_porsi', 'tanggal');
+        $actualRows = DB::table('order_details')
+            ->join('orders', 'orders.order_id', '=', 'order_details.order_id')
+            ->where('orders.status_pesanan', 'SELESAI')
+            ->whereBetween('orders.tanggal_waktu', [$chartStart, $now->copy()->endOfDay()])
+            ->selectRaw('DATE(orders.tanggal_waktu) as tanggal, order_details.menu_id, SUM(order_details.jumlah_porsi) as total_porsi')
+            ->groupByRaw('DATE(orders.tanggal_waktu), order_details.menu_id')
+            ->get();
 
-        $predByDate = DB::table('menu_predictions')
-            ->whereBetween('tanggal_prediksi', [$chartStart->toDateString(), $now->toDateString()])
-            ->selectRaw('tanggal_prediksi as tanggal, SUM(prediksi_porsi) as total_prediksi')
-            ->groupBy('tanggal_prediksi')
-            ->pluck('total_prediksi', 'tanggal');
+        /** @var array<string, array<string, float>> $actualByDateMenu */
+        $actualByDateMenu = [];
+        foreach ($actualRows as $row) {
+            $dateKey = substr((string) $row->tanggal, 0, 10);
+            $actualByDateMenu[$dateKey][(string) $row->menu_id] = (float) $row->total_porsi;
+        }
 
         $chartSeries = [];
         $absErrors = [];
@@ -143,8 +148,30 @@ class DashboardMetricsService
         for ($i = 13; $i >= 0; $i--) {
             $day = $now->copy()->subDays($i);
             $key = $day->toDateString();
-            $actualVal = round((float) ($actualByDate[$key] ?? 0), 1);
-            $predVal = round((float) ($predByDate[$key] ?? 0), 1);
+            $dayPredMenus = $predByDateMenu[$key] ?? [];
+            $hasPrediction = $dayPredMenus !== [];
+
+            if ($hasPrediction) {
+                $predVal = round(array_sum($dayPredMenus), 1);
+                $actualSum = 0.0;
+                foreach (array_keys($dayPredMenus) as $menuId) {
+                    $actualSum += (float) ($actualByDateMenu[$key][$menuId] ?? 0.0);
+                }
+                $actualVal = round($actualSum, 1);
+            } else {
+                $predVal = 0.0;
+                $dayActuals = $actualByDateMenu[$key] ?? [];
+                if ($predictedMenuIds !== []) {
+                    $actualSum = 0.0;
+                    foreach ($predictedMenuIds as $menuId) {
+                        $actualSum += (float) ($dayActuals[$menuId] ?? 0.0);
+                    }
+                    $actualVal = round($actualSum, 1);
+                } else {
+                    $actualVal = round(array_sum($dayActuals), 1);
+                }
+            }
+
             $chartSeries[] = [
                 'date' => $key,
                 'label' => $day->format('j M'),
@@ -152,7 +179,7 @@ class DashboardMetricsService
                 'prediksi' => $predVal,
             ];
 
-            if ($actualVal > 0 && $predVal > 0) {
+            if ($hasPrediction && $actualVal > 0) {
                 $absErrors[] = abs($actualVal - $predVal);
                 $pctErrors[] = (abs($actualVal - $predVal) / $actualVal) * 100;
             }
@@ -299,7 +326,9 @@ class DashboardMetricsService
                 'wasteRate' => $wasteRate,
                 'efficiency' => $efficiency,
                 'suppliers' => DB::table('suppliers')->count(),
-                'plansPending' => DB::table('purchase_plans')->where('status', 'MENUNGGU')->count(),
+                'plansPending' => ($user instanceof User && $user->hasRole(Role::PURCHASING_STAFF))
+                    ? 0
+                    : DB::table('purchase_plans')->where('status', 'MENUNGGU')->count(),
             ],
             'expiringBatches' => DB::table('inventory_batches')
                 ->join('ingredients', 'ingredients.ingredient_id', '=', 'inventory_batches.ingredient_id')

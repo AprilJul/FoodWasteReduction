@@ -111,12 +111,13 @@ final class GeminiMenuPredictor implements MenuPredictorInterface
      */
     private function buildContext(Menu $menu, CarbonImmutable $target, PredictionResult $baseline): array
     {
-        $start = $target->subDays(55)->startOfDay();
+        $start = $target->subDays(56)->startOfDay();
+        $end = $target->subDay()->endOfDay();
         $sales = DB::table('order_details')
             ->join('orders', 'orders.order_id', '=', 'order_details.order_id')
             ->where('order_details.menu_id', $menu->menu_id)
             ->where('orders.status_pesanan', 'SELESAI')
-            ->whereBetween('orders.tanggal_waktu', [$start, $target->endOfDay()])
+            ->whereBetween('orders.tanggal_waktu', [$start, $end])
             ->selectRaw('DATE(orders.tanggal_waktu) as tanggal, SUM(order_details.jumlah_porsi) as porsi')
             ->groupByRaw('DATE(orders.tanggal_waktu)')
             ->orderBy('tanggal')
@@ -130,10 +131,15 @@ final class GeminiMenuPredictor implements MenuPredictorInterface
 
         $recentWaste = $ingredientIds->isEmpty()
             ? 0.0
-            : (float) DB::table('waste_records')
-                ->whereIn('ingredient_id', $ingredientIds)
-                ->whereDate('tanggal', '>=', $target->subDays(30)->toDateString())
-                ->sum('jumlah_terbuang');
+            : round((float) DB::table('waste_records')
+                ->join('ingredients', 'ingredients.ingredient_id', '=', 'waste_records.ingredient_id')
+                ->whereIn('waste_records.ingredient_id', $ingredientIds)
+                ->whereBetween('waste_records.tanggal', [
+                    $target->subDays(30)->toDateString(),
+                    $target->subDay()->toDateString(),
+                ])
+                ->selectRaw("COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) IN ('g', 'gr', 'gram', 'ml') THEN waste_records.jumlah_terbuang / 1000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'mg' THEN waste_records.jumlah_terbuang / 1000000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'ons' THEN waste_records.jumlah_terbuang / 10.0 ELSE waste_records.jumlah_terbuang END), 0) as total")
+                ->value('total'), 4);
 
         $maxSales = $sales === [] ? 0.0 : max($sales);
 

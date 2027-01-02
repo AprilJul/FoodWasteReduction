@@ -63,6 +63,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('ingredients', [IngredientController::class, 'index'])->name('ingredients.index');
         Route::post('ingredients', [IngredientController::class, 'store'])->name('ingredients.store');
         Route::patch('ingredients/{ingredientId}', [IngredientController::class, 'update'])->name('ingredients.update');
+        Route::delete('ingredients/{ingredientId}', [IngredientController::class, 'destroy'])->name('ingredients.destroy');
         Route::get('ingredients/{ingredientId}/usable-stock', [IngredientController::class, 'usableStock'])->name('ingredients.usable-stock');
         Route::post('ingredients/{ingredientId}/reduce-fefo', [IngredientController::class, 'reduceFefo'])->name('ingredients.reduce-fefo');
         Route::get('inventory-batches', [InventoryBatchController::class, 'index'])->name('inventory-batches.index');

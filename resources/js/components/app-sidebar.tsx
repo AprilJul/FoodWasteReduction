@@ -39,7 +39,6 @@ export function AppSidebar() {
     const mainNavItems: NavItem[] =
         role === 'KASIR'
             ? [
-                  { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
                   {
                       title: 'Input Pesanan (POS)',
                       href: '/orders',

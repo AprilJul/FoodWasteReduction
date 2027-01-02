@@ -282,6 +282,33 @@ export default function InventoryPage() {
         }
     }
 
+    async function deleteIngredient(ing: Ingredient) {
+        if (
+            !window.confirm(
+                `Hapus bahan baku "${ing.nama_bahan}" (${ing.ingredient_id})?`,
+            )
+        ) {
+            return;
+        }
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi(`/api/ingredients/${ing.ingredient_id}`, {
+                method: 'DELETE',
+            });
+            if (editingIngredientId === ing.ingredient_id) {
+                cancelEditIngredient();
+            }
+            setMessage(`Bahan baku ${ing.nama_bahan} berhasil dihapus.`);
+            await load();
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
     async function createBatch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setBusy(true);
@@ -1062,6 +1089,20 @@ export default function InventoryPage() {
                                                     className="h-8 rounded-lg border-[#dce4da] px-3 text-xs font-semibold text-[#1f5a37] hover:bg-[#edf3eb]"
                                                 >
                                                     Ubah
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        void deleteIngredient(
+                                                            ing,
+                                                        )
+                                                    }
+                                                    className="h-8 rounded-lg border-[#f3d4d1] px-2.5 text-xs font-semibold text-[#c93b2b] hover:bg-[#fdeceb]"
+                                                >
+                                                    Hapus
                                                 </Button>
                                             </div>
                                         </div>
