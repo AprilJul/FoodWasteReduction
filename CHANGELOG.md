@@ -361,3 +361,17 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Replaced the unauthorized `Ajukan ke Manager` (`POST /api/purchase-plans`, HTTP 403) panel on the `PURCHASING_STAFF` dashboard in `resources/js/pages/dashboard.tsx` with an `approvedPlans` summary (`Rencana Pembelian Disetujui`) powered by `DashboardMetricsService` linking directly to `/purchasing?tab=purchases` (Issue #41).
 - Marked `Purchase Plan Disetujui` as required in the Purchase Order form in `resources/js/pages/frs/purchasing.tsx` to match `PurchaseController::store()` validation (Issue #42).
 - Added a date picker (`min={today}`) with automatic clamping to at least today on Manager Purchase Plan approvals in `resources/js/pages/frs/purchasing.tsx` so plans with past suggested dates can be approved without HTTP 422 errors (Issue #43).
+
+## [0.10.18] - 2027-01-02
+
+### Fixed
+
+- Returned HTTP `422` instead of an unhandled `SQLSTATE[23001]` HTTP `500` error when deleting a menu still referenced by `order_details` in `MenuController::destroy()` (Issue #32).
+- Updated `Order::cekKekuranganBahan()` and `OrderController::store()` to subtract ingredient allocations from other pending `MENUNGGU` orders under row-level ingredient locks, preventing concurrent or sequential stock overselling (Issue #33).
+- Fixed `ExponentialSmoothingPredictor::predict()` and `MenuPrediction::jalankanPrediksi()` to query and iterate over the full 56-day historical window (`subDays(56)` to `subDay()`) and exclude target-day sales from the empty-history check (Issue #34).
+- Added `Y-m-d` date validation to `SpecialDayController::isSpecialDay()` so invalid date strings return HTTP `422` instead of PostgreSQL `SQLSTATE[22007]` HTTP `500` (Issue #35).
+- Enforced uniqueness of `hari_pembelian` in `PurchaseScheduleController::store()` and `update()` to prevent duplicate purchase schedules for the same weekday (Issue #36).
+- Blocked Manager self-demotion and last-active-manager removal in `UserRoleController::update()` to prevent administrative lockout (Issue #37).
+- Normalized waste, usable stock, and monthly purchase quantities across units (`g`/`gr`/`gram`/`ml` → `/1000`, `mg` → `/1000000`, `ons` → `/10`) in `DashboardMetricsService` so dashboard `kg` metrics no longer sum incompatible units raw (Issue #38).
+- Excluded cancelled (`BATAL`) orders from `summary.ordersToday` in `DashboardMetricsService` for consistency with `salesToday` (Issue #39).
+- Added regression tests covering Issues #32–#39 in `tests/Feature/BackendBugFixesTest.php`.

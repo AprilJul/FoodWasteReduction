@@ -88,6 +88,7 @@ class Order extends Model
             throw new DomainException('Pesanan belum memiliki resep bahan baku.');
         }
 
+        $pendingReservations = $this->hitungKebutuhanPesananMenungguLain();
         $shortages = [];
 
         foreach ($requirements as $ingredientId => $needed) {
@@ -97,7 +98,8 @@ class Order extends Model
                 throw new DomainException("Bahan baku {$ingredientId} tidak ditemukan.");
             }
 
-            $available = $ingredient->hitungStokLayakPakai($this->tanggal_waktu);
+            $reserved = $pendingReservations[$ingredientId] ?? 0.0;
+            $available = max(0.0, $ingredient->hitungStokLayakPakai($this->tanggal_waktu) - $reserved);
             if ($available + 0.00001 < $needed) {
                 $shortages[] = [
                     'ingredient_id' => $ingredientId,
@@ -163,6 +165,26 @@ class Order extends Model
 
         $this->status_pesanan = OrderStatus::BATAL;
         $this->save();
+    }
+
+    /** @return array<string, float> */
+    private function hitungKebutuhanPesananMenungguLain(): array
+    {
+        $rows = DB::table('orders')
+            ->join('order_details', 'order_details.order_id', '=', 'orders.order_id')
+            ->join('recipe_details', 'recipe_details.menu_id', '=', 'order_details.menu_id')
+            ->where('orders.status_pesanan', OrderStatus::MENUNGGU->value)
+            ->where('orders.order_id', '!=', $this->order_id)
+            ->groupBy('recipe_details.ingredient_id')
+            ->selectRaw('recipe_details.ingredient_id, SUM(order_details.jumlah_porsi * recipe_details.jumlah_per_porsi) as total_needed')
+            ->get();
+
+        $reserved = [];
+        foreach ($rows as $row) {
+            $reserved[(string) $row->ingredient_id] = (float) $row->total_needed;
+        }
+
+        return $reserved;
     }
 
     /** @return array<string, float> */

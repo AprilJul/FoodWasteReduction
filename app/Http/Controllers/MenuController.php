@@ -44,8 +44,15 @@ class MenuController extends Controller
     public function destroy(Request $request, string $menuId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        $deleted = DB::table('menus')->where('menu_id', $menuId)->delete();
-        abort_unless($deleted > 0, 404);
+        abort_unless(DB::table('menus')->where('menu_id', $menuId)->exists(), 404);
+
+        if (DB::table('order_details')->where('menu_id', $menuId)->exists()) {
+            return response()->json([
+                'message' => 'Menu tidak dapat dihapus karena sudah digunakan pada riwayat pesanan. Nonaktifkan menu sebagai gantinya.',
+            ], 422);
+        }
+
+        DB::table('menus')->where('menu_id', $menuId)->delete();
 
         return response()->json(status: 204);
     }

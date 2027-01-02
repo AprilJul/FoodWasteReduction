@@ -7,6 +7,14 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardMetricsService
 {
+    private const string NORMALIZED_WASTE_SUM_SQL = "COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) IN ('g', 'gr', 'gram', 'ml') THEN waste_records.jumlah_terbuang / 1000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'mg' THEN waste_records.jumlah_terbuang / 1000000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'ons' THEN waste_records.jumlah_terbuang / 10.0 ELSE waste_records.jumlah_terbuang END), 0) as total";
+
+    private const string NORMALIZED_TOP_WASTE_SUM_SQL = "COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) IN ('g', 'gr', 'gram', 'ml') THEN waste_records.jumlah_terbuang / 1000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'mg' THEN waste_records.jumlah_terbuang / 1000000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'ons' THEN waste_records.jumlah_terbuang / 10.0 ELSE waste_records.jumlah_terbuang END), 0) as total_waste";
+
+    private const string NORMALIZED_STOCK_SUM_SQL = "COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) IN ('g', 'gr', 'gram', 'ml') THEN inventory_batches.jumlah_stok / 1000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'mg' THEN inventory_batches.jumlah_stok / 1000000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'ons' THEN inventory_batches.jumlah_stok / 10.0 ELSE inventory_batches.jumlah_stok END), 0) as total";
+
+    private const string NORMALIZED_PURCHASE_SUM_SQL = "COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) IN ('g', 'gr', 'gram', 'ml') THEN purchase_details.jumlah / 1000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'mg' THEN purchase_details.jumlah / 1000000.0 WHEN LOWER(TRIM(COALESCE(ingredients.satuan, ''))) = 'ons' THEN purchase_details.jumlah / 10.0 ELSE purchase_details.jumlah END), 0) as total";
+
     /** @return array<string, mixed> */
     public function forUser(?Authenticatable $user): array
     {
@@ -37,17 +45,23 @@ class DashboardMetricsService
             ->whereBetween('tanggal_kedaluwarsa', [today(), today()->addDays(7)])
             ->count();
 
-        $wasteThisMonth = (float) DB::table('waste_records')
-            ->whereBetween('tanggal', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
-            ->sum('jumlah_terbuang');
+        $wasteThisMonth = round((float) DB::table('waste_records')
+            ->join('ingredients', 'ingredients.ingredient_id', '=', 'waste_records.ingredient_id')
+            ->whereBetween('waste_records.tanggal', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
+            ->selectRaw(self::NORMALIZED_WASTE_SUM_SQL)
+            ->value('total'), 4);
 
-        $wasteLastMonth = (float) DB::table('waste_records')
-            ->whereBetween('tanggal', [$startOfLastMonth->toDateString(), $endOfLastMonth->toDateString()])
-            ->sum('jumlah_terbuang');
+        $wasteLastMonth = round((float) DB::table('waste_records')
+            ->join('ingredients', 'ingredients.ingredient_id', '=', 'waste_records.ingredient_id')
+            ->whereBetween('waste_records.tanggal', [$startOfLastMonth->toDateString(), $endOfLastMonth->toDateString()])
+            ->selectRaw(self::NORMALIZED_WASTE_SUM_SQL)
+            ->value('total'), 4);
 
-        $wasteToday = (float) DB::table('waste_records')
-            ->whereDate('tanggal', today())
-            ->sum('jumlah_terbuang');
+        $wasteToday = round((float) DB::table('waste_records')
+            ->join('ingredients', 'ingredients.ingredient_id', '=', 'waste_records.ingredient_id')
+            ->whereDate('waste_records.tanggal', today())
+            ->selectRaw(self::NORMALIZED_WASTE_SUM_SQL)
+            ->value('total'), 4);
 
         $salesThisMonth = (float) DB::table('order_details')
             ->join('orders', 'orders.order_id', '=', 'order_details.order_id')
@@ -74,14 +88,18 @@ class DashboardMetricsService
             ->value('total');
 
         $totalUsableStock = (float) DB::table('inventory_batches')
-            ->where('jumlah_stok', '>', 0)
-            ->whereDate('tanggal_kedaluwarsa', '>=', today())
-            ->sum('jumlah_stok');
+            ->join('ingredients', 'ingredients.ingredient_id', '=', 'inventory_batches.ingredient_id')
+            ->where('inventory_batches.jumlah_stok', '>', 0)
+            ->whereDate('inventory_batches.tanggal_kedaluwarsa', '>=', today())
+            ->selectRaw(self::NORMALIZED_STOCK_SUM_SQL)
+            ->value('total');
 
         $purchasedThisMonth = (float) DB::table('purchase_details')
             ->join('purchases', 'purchases.purchase_id', '=', 'purchase_details.purchase_id')
+            ->join('ingredients', 'ingredients.ingredient_id', '=', 'purchase_details.ingredient_id')
             ->whereBetween('purchases.tanggal_pembelian', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
-            ->sum('purchase_details.jumlah');
+            ->selectRaw(self::NORMALIZED_PURCHASE_SUM_SQL)
+            ->value('total');
 
         $stockDenominator = max($totalUsableStock + $purchasedThisMonth + $wasteThisMonth, 0.0);
         $wasteRate = $stockDenominator > 0 ? round(($wasteThisMonth / $stockDenominator) * 100, 2) : 0.0;
@@ -166,6 +184,7 @@ class DashboardMetricsService
         // Top menus with potential food waste (waste linked through recipes or over-prediction)
         $topWasteMenus = DB::table('menus')
             ->leftJoin('recipe_details', 'recipe_details.menu_id', '=', 'menus.menu_id')
+            ->leftJoin('ingredients', 'ingredients.ingredient_id', '=', 'recipe_details.ingredient_id')
             ->leftJoin('waste_records', function ($join) use ($startOfMonth, $endOfMonth) {
                 $join->on('waste_records.ingredient_id', '=', 'recipe_details.ingredient_id')
                     ->whereBetween('waste_records.tanggal', [$startOfMonth->toDateString(), $endOfMonth->toDateString()]);
@@ -173,7 +192,7 @@ class DashboardMetricsService
             ->where('menus.status_aktif', true)
             ->groupBy('menus.menu_id', 'menus.nama_menu', 'menus.harga_jual')
             ->select('menus.menu_id', 'menus.nama_menu', 'menus.harga_jual')
-            ->selectRaw('COALESCE(SUM(waste_records.jumlah_terbuang), 0) as total_waste')
+            ->selectRaw(self::NORMALIZED_TOP_WASTE_SUM_SQL)
             ->orderByDesc('total_waste')
             ->orderBy('menus.nama_menu')
             ->limit(5)
@@ -182,7 +201,7 @@ class DashboardMetricsService
                 'menu_id' => (string) $row->menu_id,
                 'nama_menu' => (string) $row->nama_menu,
                 'harga_jual' => (float) $row->harga_jual,
-                'total_waste' => round((float) $row->total_waste, 1),
+                'total_waste' => round((float) $row->total_waste, 2),
             ])
             ->values()
             ->all();
@@ -274,7 +293,10 @@ class DashboardMetricsService
                 'wasteThisMonth' => $wasteThisMonth,
                 'wasteLastMonth' => $wasteLastMonth,
                 'wasteToday' => $wasteToday,
-                'ordersToday' => DB::table('orders')->whereDate('tanggal_waktu', today())->count(),
+                'ordersToday' => DB::table('orders')
+                    ->where('status_pesanan', '!=', 'BATAL')
+                    ->whereDate('tanggal_waktu', today())
+                    ->count(),
                 'ordersPending' => DB::table('orders')->whereIn('status_pesanan', ['MENUNGGU', 'DIPROSES'])->count(),
                 'salesThisMonth' => $salesThisMonth,
                 'salesLastMonth' => $salesLastMonth,

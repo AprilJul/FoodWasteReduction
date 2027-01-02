@@ -32,7 +32,7 @@ class PurchaseScheduleController extends Controller
     {
         $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
-            'hari_pembelian' => ['required', Rule::in(array_keys(self::CYCLE_LENGTH_DAYS))],
+            'hari_pembelian' => ['required', Rule::in(array_keys(self::CYCLE_LENGTH_DAYS)), Rule::unique('purchase_schedules', 'hari_pembelian')],
             'panjang_siklus_hari' => ['sometimes', 'integer', 'min:1', 'max:31'],
             'aktif' => ['sometimes', 'boolean'],
         ]);
@@ -51,7 +51,7 @@ class PurchaseScheduleController extends Controller
     {
         $this->authorizeRoles($request, Role::MANAGER);
         $data = $request->validate([
-            'hari_pembelian' => ['sometimes', 'required', Rule::in(array_keys(self::CYCLE_LENGTH_DAYS))],
+            'hari_pembelian' => ['sometimes', 'required', Rule::in(array_keys(self::CYCLE_LENGTH_DAYS)), Rule::unique('purchase_schedules', 'hari_pembelian')->ignore($scheduleId, 'schedule_id')],
             'panjang_siklus_hari' => ['sometimes', 'integer', 'min:1', 'max:31'],
             'aktif' => ['sometimes', 'boolean'],
         ]);

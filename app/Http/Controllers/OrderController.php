@@ -50,6 +50,22 @@ class OrderController extends Controller
 
         try {
             $order = DB::transaction(function () use ($data, $request, &$shortages) {
+                $menuIds = array_values(array_unique(array_column($data['details'], 'menu_id')));
+                $ingredientIds = DB::table('recipe_details')
+                    ->whereIn('menu_id', $menuIds)
+                    ->pluck('ingredient_id')
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                if ($ingredientIds !== []) {
+                    DB::table('ingredients')
+                        ->whereIn('ingredient_id', $ingredientIds)
+                        ->orderBy('ingredient_id')
+                        ->lockForUpdate()
+                        ->get();
+                }
+
                 $createdOrder = Order::query()->create([
                     'order_id' => $data['order_id'],
                     'tanggal_waktu' => $data['tanggal_waktu'],

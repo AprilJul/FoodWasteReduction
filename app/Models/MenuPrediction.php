@@ -67,13 +67,14 @@ class MenuPrediction extends Model
     public function jalankanPrediksi(CarbonInterface|string $tanggal, float $alpha = 0.3): float
     {
         $target = CarbonImmutable::parse($tanggal);
-        $start = $target->subDays(55)->startOfDay();
+        $start = $target->subDays(56)->startOfDay();
+        $end = $target->subDay()->endOfDay();
 
         $sales = DB::table('order_details')
             ->join('orders', 'orders.order_id', '=', 'order_details.order_id')
             ->where('order_details.menu_id', $this->menu_id)
             ->where('orders.status_pesanan', 'SELESAI')
-            ->whereBetween('orders.tanggal_waktu', [$start, $target->endOfDay()])
+            ->whereBetween('orders.tanggal_waktu', [$start, $end])
             ->selectRaw('DATE(orders.tanggal_waktu) as tanggal, SUM(order_details.jumlah_porsi) as porsi')
             ->groupByRaw('DATE(orders.tanggal_waktu)')
             ->pluck('porsi', 'tanggal');
