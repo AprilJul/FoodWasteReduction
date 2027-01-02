@@ -136,12 +136,36 @@ class MenuController extends Controller
         $this->authorizeRoles($request, Role::MANAGER);
 
         DB::transaction(function () use ($menuId, $recipeDetailId): void {
-            $deleted = DB::table('recipe_details')
+            $exists = DB::table('recipe_details')
+                ->where('menu_id', $menuId)
+                ->where('recipe_detail_id', $recipeDetailId)
+                ->lockForUpdate()
+                ->exists();
+
+            abort_unless($exists, 404, 'Rincian resep tidak ditemukan.');
+
+            $recipeCount = DB::table('recipe_details')
+                ->where('menu_id', $menuId)
+                ->count();
+
+            if ($recipeCount <= 1) {
+                $hasPendingOrders = DB::table('order_details')
+                    ->join('orders', 'orders.order_id', '=', 'order_details.order_id')
+                    ->where('order_details.menu_id', $menuId)
+                    ->where('orders.status_pesanan', 'MENUNGGU')
+                    ->exists();
+
+                if ($hasPendingOrders) {
+                    throw ValidationException::withMessages([
+                        'recipe' => 'Bahan resep terakhir tidak dapat dihapus selama masih ada pesanan menunggu untuk menu ini.',
+                    ]);
+                }
+            }
+
+            DB::table('recipe_details')
                 ->where('menu_id', $menuId)
                 ->where('recipe_detail_id', $recipeDetailId)
                 ->delete();
-
-            abort_unless($deleted > 0, 404, 'Rincian resep tidak ditemukan.');
         });
 
         return response()->json(status: 204);

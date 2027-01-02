@@ -69,7 +69,15 @@ class PurchaseScheduleController extends Controller
     public function destroy(Request $request, int $scheduleId): JsonResponse
     {
         $this->authorizeRoles($request, Role::MANAGER);
-        abort_unless(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->delete() > 0, 404);
+        abort_unless(DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->exists(), 404);
+
+        if (DB::table('purchase_recommendations')->where('schedule_id', $scheduleId)->exists()) {
+            return response()->json([
+                'message' => 'Jadwal pembelian tidak dapat dihapus karena masih digunakan oleh riwayat rekomendasi pembelian. Nonaktifkan jadwal sebagai gantinya.',
+            ], 422);
+        }
+
+        DB::table('purchase_schedules')->where('schedule_id', $scheduleId)->delete();
 
         return response()->json(status: 204);
     }

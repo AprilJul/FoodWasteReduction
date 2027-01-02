@@ -375,3 +375,11 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Normalized waste, usable stock, and monthly purchase quantities across units (`g`/`gr`/`gram`/`ml` → `/1000`, `mg` → `/1000000`, `ons` → `/10`) in `DashboardMetricsService` so dashboard `kg` metrics no longer sum incompatible units raw (Issue #38).
 - Excluded cancelled (`BATAL`) orders from `summary.ordersToday` in `DashboardMetricsService` for consistency with `salesToday` (Issue #39).
 - Added regression tests covering Issues #32–#39 in `tests/Feature/BackendBugFixesTest.php`.
+
+## [0.10.19] - 2027-01-02
+
+### Fixed
+
+- Blocked `DELETE /api/purchase-schedules/{id}` with HTTP `422` in `PurchaseScheduleController::destroy()` when the schedule is still referenced by `purchase_recommendations`, preventing `cascadeOnDelete()` from wiping historical or approved recommendation records (Issue #45).
+- Blocked `DELETE /api/menus/{menuId}/recipes/{recipeDetailId}` with HTTP `422` in `MenuController::deleteRecipe()` when attempting to remove the last recipe ingredient of a menu that still has pending `MENUNGGU` orders (Issue #46).
+- Added regression tests for Issues #45 and #46 in `tests/Feature/BackendBugFixesTest.php`.

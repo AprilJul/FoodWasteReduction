@@ -327,3 +327,93 @@ test('dashboard normalizes waste units to kg and excludes cancelled orders from 
         ->and($metrics['summary']['wasteToday'])->toBe(0.45)
         ->and($metrics['summary']['ordersToday'])->toBe(1);
 });
+
+test('deleting a purchase schedule referenced by recommendations returns 422 and preserves history (issue #45)', function () {
+    $manager = User::factory()->create(['role' => Role::MANAGER, 'email_verified_at' => now()]);
+
+    Ingredient::query()->create([
+        'ingredient_id' => 'ING451',
+        'nama_bahan' => 'Minyak Goreng',
+        'satuan' => 'liter',
+        'umur_simpan_hari' => 60,
+        'faktor_susut' => 0,
+    ]);
+
+    $scheduleId = $this->actingAs($manager)
+        ->postJson('/api/purchase-schedules', ['hari_pembelian' => 'KAMIS', 'aktif' => true])
+        ->assertCreated()
+        ->json('schedule_id');
+
+    $this->actingAs($manager)
+        ->postJson('/api/recommendations', [
+            'recommendation_id' => 'PRC2027010200451',
+            'ingredient_id' => 'ING451',
+            'schedule_id' => $scheduleId,
+            'tanggal_evaluasi' => today()->toDateString(),
+            'kebutuhan_siklus' => 5,
+            'safety_stock' => 1,
+            'stok_layak_pakai' => 2,
+            'jumlah_disarankan' => 4,
+        ])
+        ->assertCreated();
+
+    $this->actingAs($manager)
+        ->deleteJson("/api/purchase-schedules/{$scheduleId}")
+        ->assertUnprocessable()
+        ->assertJsonStructure(['message']);
+
+    $this->assertDatabaseHas('purchase_schedules', ['schedule_id' => $scheduleId]);
+    $this->assertDatabaseHas('purchase_recommendations', ['recommendation_id' => 'PRC2027010200451']);
+});
+
+test('deleting the last recipe ingredient of a menu with pending MENUNGGU orders returns 422 (issue #46)', function () {
+    $manager = User::factory()->create(['role' => Role::MANAGER, 'email_verified_at' => now()]);
+    $kasir = User::factory()->create(['role' => Role::KASIR, 'email_verified_at' => now()]);
+
+    $ingredient = Ingredient::query()->create([
+        'ingredient_id' => 'ING461',
+        'nama_bahan' => 'Tahu',
+        'satuan' => 'kg',
+        'umur_simpan_hari' => 4,
+        'faktor_susut' => 0,
+    ]);
+
+    InventoryBatch::query()->create([
+        'batch_id' => 'IBT2027010200461',
+        'ingredient_id' => $ingredient->ingredient_id,
+        'jumlah_stok' => 5,
+        'tanggal_masuk' => today(),
+        'tanggal_kedaluwarsa' => today()->addDays(3),
+    ]);
+
+    $menu = Menu::query()->create([
+        'menu_id' => 'MNU2027010200461',
+        'nama_menu' => 'Tahu Crispy',
+        'harga_jual' => 15000,
+        'status_aktif' => true,
+    ]);
+
+    RecipeDetail::query()->create([
+        'recipe_detail_id' => 'RCD461',
+        'menu_id' => $menu->menu_id,
+        'ingredient_id' => $ingredient->ingredient_id,
+        'jumlah_per_porsi' => 0.2,
+    ]);
+
+    $this->actingAs($kasir)
+        ->postJson('/api/orders', [
+            'order_id' => 'ORD2027010200461',
+            'tanggal_waktu' => now()->format('Y-m-d H:i:s'),
+            'details' => [
+                ['order_detail_id' => 'ODT2027010200461', 'menu_id' => $menu->menu_id, 'jumlah_porsi' => 2],
+            ],
+        ])
+        ->assertCreated();
+
+    $this->actingAs($manager)
+        ->deleteJson("/api/menus/{$menu->menu_id}/recipes/RCD461")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['recipe']);
+
+    $this->assertDatabaseHas('recipe_details', ['recipe_detail_id' => 'RCD461']);
+});
