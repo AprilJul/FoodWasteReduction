@@ -67,6 +67,34 @@ const WASTE_REASONS = [
     'Lainnya',
 ];
 
+function normalizeQuantityToKg(
+    quantity: number | string,
+    unit?: string | null,
+): number {
+    const value = Number(quantity);
+    if (!Number.isFinite(value)) {
+        return 0;
+    }
+
+    const normalizedUnit = (unit ?? '').trim().toLowerCase();
+    if (
+        normalizedUnit === 'g' ||
+        normalizedUnit === 'gr' ||
+        normalizedUnit === 'gram' ||
+        normalizedUnit === 'ml'
+    ) {
+        return value / 1000;
+    }
+    if (normalizedUnit === 'mg') {
+        return value / 1_000_000;
+    }
+    if (normalizedUnit === 'ons') {
+        return value / 10;
+    }
+
+    return value;
+}
+
 export default function InventoryPage() {
     const page = usePage();
     const { auth } = page.props;
@@ -179,14 +207,15 @@ export default function InventoryPage() {
         return batches;
     }, [batches, expiringBatches, inventoryFilter, lowStockBatches]);
 
-    const totalWasteKg = useMemo(
-        () =>
-            wasteRecords.reduce(
-                (sum, row) => sum + Number(row.jumlah_terbuang),
-                0,
-            ),
-        [wasteRecords],
-    );
+    const totalWasteKg = useMemo(() => {
+        const sum = wasteRecords.reduce(
+            (acc, row) =>
+                acc + normalizeQuantityToKg(row.jumlah_terbuang, row.satuan),
+            0,
+        );
+
+        return Math.round(sum * 10_000) / 10_000;
+    }, [wasteRecords]);
 
     function selectInventoryCard(
         filter: 'all' | 'low_stock' | 'expiring' | 'waste',
