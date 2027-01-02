@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $tanggal_beli_disarankan
  * @property Carbon|null $tanggal_beli_disetujui
  * @property PurchasePlanStatus $status
+ * @property bool $is_active
  * @property string|null $alasan_penolakan
  * @property int|null $created_by
  * @property int|null $penyetujui_id
@@ -38,6 +39,7 @@ class PurchasePlan extends Model
         'tanggal_beli_disarankan',
         'tanggal_beli_disetujui',
         'status',
+        'is_active',
         'alasan_penolakan',
         'created_by',
         'penyetujui_id',
@@ -53,6 +55,7 @@ class PurchasePlan extends Model
             'tanggal_beli_disarankan' => 'date',
             'tanggal_beli_disetujui' => 'date',
             'status' => PurchasePlanStatus::class,
+            'is_active' => 'boolean',
         ];
     }
 
@@ -105,7 +108,6 @@ class PurchasePlan extends Model
             $plan->save();
 
             $recipientIds = User::query()->where('role', Role::PURCHASING_STAFF)->pluck('id')->all();
-            $recipientIds = $recipientIds !== [] ? $recipientIds : [$plan->created_by ?? $penyetuju->id];
             foreach (array_unique($recipientIds) as $recipientId) {
                 Notification::query()->create([
                     'penerima_id' => $recipientId,
@@ -136,13 +138,6 @@ class PurchasePlan extends Model
             $plan->alasan_penolakan = $alasan;
             $plan->penyetujui_id = $penyetuju->id;
             $plan->save();
-
-            Notification::query()->create([
-                'penerima_id' => $plan->created_by ?? $penyetuju->id,
-                'purchase_plan_id' => $plan->id,
-                'pesan' => 'Purchase plan #'.$plan->id.' ditolak: '.$alasan,
-                'sudah_dibaca' => false,
-            ]);
         });
 
         $this->refresh();
@@ -201,14 +196,135 @@ class PurchasePlan extends Model
                 throw new DomainException('Satu atau lebih rekomendasi sudah terikat pada purchase plan lain.');
             }
 
+            $todayJakarta = Carbon::now('Asia/Jakarta')->toDateString();
+            $endDate = Carbon::parse((string) $attributes['periode_selesai'])->toDateString();
+            $approvedDate = isset($attributes['tanggal_beli_disarankan'])
+                ? Carbon::parse((string) $attributes['tanggal_beli_disarankan'])->toDateString()
+                : Carbon::parse((string) $attributes['periode_mulai'])->toDateString();
+
             $plan = self::query()->create($attributes + [
-                'status' => PurchasePlanStatus::MENUNGGU,
+                'status' => PurchasePlanStatus::DISETUJUI,
+                'is_active' => $endDate >= $todayJakarta,
+                'tanggal_beli_disetujui' => $approvedDate,
                 'created_by' => $creator->id,
+                'penyetujui_id' => $creator->id,
             ]);
             $plan->daftarRekomendasi()->saveMany($recommendations);
 
+            $planId = $plan->id;
+            DB::afterCommit(function () use ($planId, $approvedDate): void {
+                $recipientIds = User::query()->where('role', Role::PURCHASING_STAFF)->pluck('id')->all();
+                foreach (array_unique($recipientIds) as $recipientId) {
+                    Notification::query()->create([
+                        'penerima_id' => $recipientId,
+                        'purchase_plan_id' => $planId,
+                        'pesan' => 'Purchase plan #'.$planId.' telah disetujui Manager untuk tanggal beli '.$approvedDate.'. Silakan proses Purchase Order.',
+                        'sudah_dibaca' => false,
+                    ]);
+                }
+            });
+
             return $plan;
         });
+    }
+
+    /**
+     * @param  array{periode_mulai: string, periode_selesai: string}  $attributes
+     * @param  array<int, array{recommendation_id?: string|null, ingredient_id: string, jumlah_disarankan: float|int|string}>  $items
+     */
+    public function perbaruiPlan(array $attributes, array $items, User $manager): void
+    {
+        if ($items === []) {
+            throw new DomainException('Purchase plan harus memiliki minimal satu bahan baku.');
+        }
+
+        $startDate = Carbon::parse($attributes['periode_mulai'])->toDateString();
+        $endDate = Carbon::parse($attributes['periode_selesai'])->toDateString();
+        if ($startDate > $endDate) {
+            throw new DomainException('Tanggal mulai periode tidak boleh lebih besar dari tanggal berakhir.');
+        }
+
+        DB::transaction(function () use ($startDate, $endDate, $items): void {
+            /** @var self $plan */
+            $plan = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+            $todayJakarta = Carbon::now('Asia/Jakarta')->toDateString();
+            $plan->periode_mulai = Carbon::parse($startDate);
+            $plan->periode_selesai = Carbon::parse($endDate);
+            $plan->is_active = $endDate >= $todayJakarta;
+            $plan->save();
+
+            $existingRecommendations = $plan->daftarRekomendasi()->lockForUpdate()->get()->keyBy('recommendation_id');
+            $firstRecommendation = $existingRecommendations->first();
+            $defaultScheduleId = $firstRecommendation !== null
+                ? $firstRecommendation->schedule_id
+                : (PurchaseSchedule::query()->where('aktif', true)->value('schedule_id')
+                    ?? PurchaseSchedule::query()->value('schedule_id'));
+
+            $keptIds = [];
+            foreach ($items as $item) {
+                $recId = isset($item['recommendation_id']) && $item['recommendation_id'] !== ''
+                    ? $item['recommendation_id']
+                    : null;
+                $quantity = (float) $item['jumlah_disarankan'];
+
+                if ($recId !== null && $existingRecommendations->has($recId)) {
+                    /** @var PurchaseRecommendation $existing */
+                    $existing = $existingRecommendations->get($recId);
+                    $existing->jumlah_disarankan = (string) $quantity;
+                    $existing->jumlah_disetujui = (string) $quantity;
+                    $existing->save();
+                    $keptIds[] = $recId;
+                } else {
+                    if ($defaultScheduleId === null) {
+                        throw new DomainException('Tidak ada jadwal pembelian yang tersedia untuk menambahkan bahan baku baru.');
+                    }
+
+                    $newId = 'PRC'.str_pad((string) random_int(1, 9999999999999), 13, '0', STR_PAD_LEFT);
+                    while (PurchaseRecommendation::query()->whereKey($newId)->exists()) {
+                        $newId = 'PRC'.str_pad((string) random_int(1, 9999999999999), 13, '0', STR_PAD_LEFT);
+                    }
+
+                    PurchaseRecommendation::query()->create([
+                        'recommendation_id' => $newId,
+                        'ingredient_id' => $item['ingredient_id'],
+                        'schedule_id' => (int) $defaultScheduleId,
+                        'purchase_plan_id' => $plan->id,
+                        'tanggal_evaluasi' => $plan->tanggal_evaluasi->toDateString(),
+                        'kebutuhan_siklus' => $quantity,
+                        'safety_stock' => 0,
+                        'target_stock' => $quantity,
+                        'stok_layak_pakai' => 0,
+                        'jumlah_disarankan' => $quantity,
+                        'jumlah_disetujui' => $quantity,
+                    ]);
+                    $keptIds[] = $newId;
+                }
+            }
+
+            $toDeleteIds = $existingRecommendations->keys()->diff($keptIds)->all();
+            if ($toDeleteIds !== []) {
+                PurchaseRecommendation::query()
+                    ->where('purchase_plan_id', $plan->id)
+                    ->whereIn('recommendation_id', $toDeleteIds)
+                    ->delete();
+            }
+
+            $planId = $plan->id;
+            DB::afterCommit(function () use ($planId): void {
+                $recipientIds = User::query()->where('role', Role::PURCHASING_STAFF)->pluck('id')->all();
+                foreach (array_unique($recipientIds) as $recipientId) {
+                    Notification::query()->create([
+                        'penerima_id' => $recipientId,
+                        'purchase_plan_id' => $planId,
+                        'pesan' => "Manager telah melakukan pembaruan terhadap purchasing plan #{$planId}",
+                        'sudah_dibaca' => false,
+                    ]);
+                }
+            });
+        });
+
+        $this->refresh();
     }
 
     /** @return array{tanpa_revisi_besar: bool, rekomendasi: Collection<int, array{recommendation_id: string, selisih_relatif_persen: float|null, tanpa_revisi_besar: bool}>} */

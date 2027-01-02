@@ -4,7 +4,9 @@ import {
     CalendarDays,
     Check,
     ClipboardCheck,
+    Pencil,
     Plus,
+    Save,
     Send,
     ShoppingCart,
     Trash2,
@@ -53,15 +55,26 @@ type Recommendation = {
     tanggal_evaluasi: string;
 };
 
+type PlanItem = {
+    recommendation_id?: string | null;
+    ingredient_id: string;
+    nama_bahan: string;
+    satuan: string;
+    jumlah_disarankan: string;
+    jumlah_disetujui?: string | null;
+};
+
 type Plan = {
     id: number;
     status: string;
+    is_active?: boolean;
     tanggal_evaluasi: string;
     periode_mulai: string;
     periode_selesai: string;
     tanggal_beli_disarankan: string | null;
     tanggal_beli_disetujui?: string | null;
     alasan_penolakan?: string | null;
+    recommendations?: PlanItem[];
 };
 
 type Schedule = {
@@ -127,10 +140,32 @@ export default function PurchasingPage() {
         setActiveTab(resolveTab(urlTab));
     }, [urlTab, resolveTab]);
 
-    const [periodMode, setPeriodMode] = useState<'mingguan' | 'bulanan'>(
-        'mingguan',
-    );
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const defaultEndDate = new Date(Date.now() + 6 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+
+    const [periodeMulai, setPeriodeMulai] = useState(todayDate);
+    const [periodeSelesai, setPeriodeSelesai] = useState(defaultEndDate);
     const [showCreateRec, setShowCreateRec] = useState(false);
+    const [confirmDeleteRec, setConfirmDeleteRec] =
+        useState<Recommendation | null>(null);
+
+    // Edit existing Purchase Plan state (Manager only)
+    const [editingPlanId, setEditingPlanId] = useState<number | null>(null);
+    const [editStartDate, setEditStartDate] = useState('');
+    const [editEndDate, setEditEndDate] = useState('');
+    const [editItems, setEditItems] = useState<
+        Array<{
+            recommendation_id?: string | null;
+            ingredient_id: string;
+            nama_bahan: string;
+            satuan: string;
+            jumlah_disarankan: string;
+        }>
+    >([]);
+    const [newEditIngredientId, setNewEditIngredientId] = useState('');
+    const [newEditQty, setNewEditQty] = useState('');
 
     const [suppliers, setSuppliers] = useState<Supplier[]>([]);
     const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -153,9 +188,6 @@ export default function PurchasingPage() {
     const [selectedRecommendations, setSelectedRecommendations] = useState<
         string[]
     >([]);
-    const [unitEstimates, setUnitEstimates] = useState<Record<string, number>>(
-        {},
-    );
 
     const [recIngredientId, setRecIngredientId] = useState('');
     const [recScheduleId, setRecScheduleId] = useState('');
@@ -242,29 +274,15 @@ export default function PurchasingPage() {
         void load();
     }, [load]);
 
-    const dateRangeLabel = useMemo(() => {
-        const start = new Date();
-        const end = new Date(
-            Date.now() + (periodMode === 'mingguan' ? 6 : 29) * 86_400_000,
-        );
-        const fmt = new Intl.DateTimeFormat('id-ID', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-        });
-        return `${start.getDate()} – ${fmt.format(end)}`;
-    }, [periodMode]);
+    const isPeriodValid =
+        periodeMulai !== '' &&
+        periodeSelesai !== '' &&
+        periodeMulai <= periodeSelesai;
 
-    const totalSelectedEstimate = useMemo(() => {
-        return recommendations
-            .filter((item) =>
-                selectedRecommendations.includes(item.recommendation_id),
-            )
-            .reduce((sum, item) => {
-                const price = unitEstimates[item.recommendation_id] ?? 0;
-                return sum + Number(item.jumlah_disarankan) * price;
-            }, 0);
-    }, [recommendations, selectedRecommendations, unitEstimates]);
+    const dateRangeLabel = useMemo(() => {
+        if (!periodeMulai || !periodeSelesai) return 'Pilih periode';
+        return `${formatIdDate(periodeMulai)} – ${formatIdDate(periodeSelesai)}`;
+    }, [periodeMulai, periodeSelesai]);
 
     function toggleRecommendation(id: string) {
         setSelectedRecommendations((current) =>
@@ -276,27 +294,133 @@ export default function PurchasingPage() {
 
     async function createPlan() {
         if (selectedRecommendations.length === 0) return;
+        if (!isPeriodValid) {
+            setError(
+                'Tanggal mulai periode tidak boleh lebih besar dari tanggal berakhir.',
+            );
+            return;
+        }
         setBusy(true);
         setError('');
         setMessage('');
-        const today = new Date().toISOString().slice(0, 10);
-        const end = new Date(
-            Date.now() + (periodMode === 'mingguan' ? 6 : 29) * 86_400_000,
-        )
-            .toISOString()
-            .slice(0, 10);
         try {
             await frsApi('/api/purchase-plans', {
                 method: 'POST',
                 body: JSON.stringify({
-                    tanggal_evaluasi: today,
-                    periode_mulai: today,
-                    periode_selesai: end,
+                    tanggal_evaluasi: todayDate,
+                    periode_mulai: periodeMulai,
+                    periode_selesai: periodeSelesai,
                     recommendation_ids: selectedRecommendations,
                 }),
             });
             setSelectedRecommendations([]);
-            setMessage('Purchase plan berhasil dibuat.');
+            setMessage('Purchase plan berhasil dibuat dan otomatis disetujui.');
+            await load();
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function deleteDraftRecommendation(rec: Recommendation) {
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi(`/api/recommendations/${rec.recommendation_id}`, {
+                method: 'DELETE',
+            });
+            setSelectedRecommendations((prev) =>
+                prev.filter((id) => id !== rec.recommendation_id),
+            );
+            setConfirmDeleteRec(null);
+            setMessage(
+                `Bahan baku ${rec.nama_bahan} berhasil dihapus dari daftar draft.`,
+            );
+            await load();
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function startEditPlan(plan: Plan) {
+        setEditingPlanId(plan.id);
+        setEditStartDate(plan.periode_mulai.slice(0, 10));
+        setEditEndDate(plan.periode_selesai.slice(0, 10));
+        setEditItems(
+            (plan.recommendations ?? []).map((item) => ({
+                recommendation_id: item.recommendation_id ?? null,
+                ingredient_id: item.ingredient_id,
+                nama_bahan: item.nama_bahan,
+                satuan: item.satuan,
+                jumlah_disarankan: String(
+                    item.jumlah_disetujui ?? item.jumlah_disarankan,
+                ),
+            })),
+        );
+        setNewEditIngredientId(ingredients[0]?.ingredient_id ?? '');
+        setNewEditQty('');
+        setError('');
+        setMessage('');
+    }
+
+    function addIngredientToEditPlan() {
+        if (!newEditIngredientId || !newEditQty || Number(newEditQty) <= 0) {
+            return;
+        }
+        const ing = ingredients.find(
+            (i) => i.ingredient_id === newEditIngredientId,
+        );
+        if (!ing) return;
+
+        setEditItems((prev) => [
+            ...prev,
+            {
+                recommendation_id: null,
+                ingredient_id: ing.ingredient_id,
+                nama_bahan: ing.nama_bahan,
+                satuan: ing.satuan,
+                jumlah_disarankan: newEditQty,
+            },
+        ]);
+        setNewEditQty('');
+    }
+
+    async function saveEditPlan(planIdToUpdate: number) {
+        if (!editStartDate || !editEndDate || editStartDate > editEndDate) {
+            setError(
+                'Tanggal mulai periode tidak boleh lebih besar dari tanggal berakhir.',
+            );
+            return;
+        }
+        if (editItems.length === 0) {
+            setError('Purchase plan harus memiliki minimal satu bahan baku.');
+            return;
+        }
+
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi(`/api/purchase-plans/${planIdToUpdate}`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    periode_mulai: editStartDate,
+                    periode_selesai: editEndDate,
+                    items: editItems.map((item) => ({
+                        recommendation_id: item.recommendation_id ?? null,
+                        ingredient_id: item.ingredient_id,
+                        jumlah_disarankan: Number(item.jumlah_disarankan),
+                    })),
+                }),
+            });
+            setEditingPlanId(null);
+            setMessage(
+                `Purchase Plan #${planIdToUpdate} berhasil diperbarui dan notifikasi dikirim ke Purchasing Staff.`,
+            );
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -339,8 +463,6 @@ export default function PurchasingPage() {
             setBusy(false);
         }
     }
-
-    const todayDate = new Date().toISOString().slice(0, 10);
 
     function resolvedApprovalDate(plan: Plan): string {
         const chosen = approvalDates[plan.id];
@@ -525,41 +647,53 @@ export default function PurchasingPage() {
                     description="Rencana pembelian bahan baku berdasarkan prediksi kebutuhan"
                     action={
                         <>
-                            <select
-                                aria-label="Periode purchase plan"
-                                value={periodMode}
-                                onChange={(e) =>
-                                    setPeriodMode(
-                                        e.target.value as
-                                            | 'mingguan'
-                                            | 'bulanan',
-                                    )
-                                }
-                                className="frs-select-compact"
-                            >
-                                <option value="mingguan">
-                                    Periode: Mingguan
-                                </option>
-                                <option value="bulanan">
-                                    Periode: Bulanan
-                                </option>
-                            </select>
-                            <div className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#dce4da] bg-white px-3.5 text-xs font-semibold text-[#2a3b30] shadow-2xs">
-                                <Calendar className="size-3.5 text-[#1f5a37]" />
-                                {dateRangeLabel}
-                            </div>
                             {canManage && (
-                                <Button
-                                    type="button"
-                                    onClick={() => {
-                                        setActiveTab('plan');
-                                        setShowCreateRec((prev) => !prev);
-                                    }}
-                                    className="h-10 rounded-xl bg-[#1f5a37] px-4 text-xs font-semibold text-white hover:bg-[#17462a]"
-                                >
-                                    <Plus className="size-4" />
-                                    Buat Plan
-                                </Button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#dce4da] bg-white px-3 py-1.5 text-xs font-semibold text-[#2a3b30] shadow-2xs">
+                                        <Calendar className="size-3.5 text-[#1f5a37]" />
+                                        <span className="sr-only">
+                                            Tanggal mulai periode
+                                        </span>
+                                        <input
+                                            type="date"
+                                            aria-label="Tanggal mulai periode"
+                                            value={periodeMulai}
+                                            onChange={(e) =>
+                                                setPeriodeMulai(e.target.value)
+                                            }
+                                            className="bg-transparent text-xs font-semibold text-[#2a3b30] focus:outline-none"
+                                        />
+                                        <span className="text-[#6b7c71]">
+                                            –
+                                        </span>
+                                        <span className="sr-only">
+                                            Tanggal berakhir periode
+                                        </span>
+                                        <input
+                                            type="date"
+                                            aria-label="Tanggal berakhir periode"
+                                            min={periodeMulai}
+                                            value={periodeSelesai}
+                                            onChange={(e) =>
+                                                setPeriodeSelesai(
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="bg-transparent text-xs font-semibold text-[#2a3b30] focus:outline-none"
+                                        />
+                                    </label>
+                                    <Button
+                                        type="button"
+                                        onClick={() => {
+                                            setActiveTab('plan');
+                                            setShowCreateRec((prev) => !prev);
+                                        }}
+                                        className="h-10 rounded-xl bg-[#1f5a37] px-4 text-xs font-semibold text-white hover:bg-[#17462a]"
+                                    >
+                                        <Plus className="size-4" />
+                                        Tambah Bahan
+                                    </Button>
+                                </div>
                             )}
                         </>
                     }
@@ -792,7 +926,7 @@ export default function PurchasingPage() {
                             </div>
 
                             <div className="overflow-x-auto">
-                                <table className="w-full min-w-[760px] text-left text-sm">
+                                <table className="w-full min-w-[540px] text-left text-sm">
                                     <thead className="bg-[#f7f9f6] text-xs font-semibold text-[#5d6e63]">
                                         <tr>
                                             <th className="w-12 px-5 py-3.5">
@@ -819,19 +953,13 @@ export default function PurchasingPage() {
                                                 />
                                             </th>
                                             <th className="px-3 py-3.5">
-                                                Bahan Baku
+                                                Nama Bahan Baku
                                             </th>
                                             <th className="px-4 py-3.5 text-right">
-                                                Kebutuhan Prediksi
+                                                Total Bahan Baku
                                             </th>
-                                            <th className="px-4 py-3.5 text-right">
-                                                Stok Saat Ini
-                                            </th>
-                                            <th className="px-4 py-3.5 text-right">
-                                                Kebutuhan Beli
-                                            </th>
-                                            <th className="px-5 py-3.5 text-right">
-                                                Estimasi Biaya
+                                            <th className="w-24 px-5 py-3.5 text-right">
+                                                Aksi
                                             </th>
                                         </tr>
                                     </thead>
@@ -844,13 +972,6 @@ export default function PurchasingPage() {
                                             const visual = getIngredientVisual(
                                                 item.nama_bahan,
                                             );
-                                            const estUnitPrice =
-                                                unitEstimates[
-                                                    item.recommendation_id
-                                                ] ?? 0;
-                                            const estTotal =
-                                                Number(item.jumlah_disarankan) *
-                                                estUnitPrice;
 
                                             return (
                                                 <tr
@@ -895,18 +1016,6 @@ export default function PurchasingPage() {
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-4 py-3.5 text-right text-[#35463b]">
-                                                        {formatIdNumber(
-                                                            item.kebutuhan_siklus,
-                                                        )}{' '}
-                                                        {item.satuan}
-                                                    </td>
-                                                    <td className="px-4 py-3.5 text-right text-[#35463b]">
-                                                        {formatIdNumber(
-                                                            item.stok_layak_pakai,
-                                                        )}{' '}
-                                                        {item.satuan}
-                                                    </td>
                                                     <td className="px-4 py-3.5 text-right font-bold text-[#1f5a37]">
                                                         {formatIdNumber(
                                                             item.jumlah_disarankan,
@@ -914,41 +1023,21 @@ export default function PurchasingPage() {
                                                         {item.satuan}
                                                     </td>
                                                     <td className="px-5 py-3.5 text-right">
-                                                        <div className="flex items-center justify-end gap-2">
-                                                            <Input
-                                                                type="number"
-                                                                min="0"
-                                                                step="500"
-                                                                placeholder="Harga/satuan"
-                                                                aria-label={`Estimasi harga per ${item.satuan} untuk ${item.nama_bahan}`}
-                                                                value={
-                                                                    estUnitPrice ||
-                                                                    ''
-                                                                }
-                                                                onChange={(e) =>
-                                                                    setUnitEstimates(
-                                                                        (
-                                                                            prev,
-                                                                        ) => ({
-                                                                            ...prev,
-                                                                            [item.recommendation_id]:
-                                                                                Number(
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                                ) ||
-                                                                                0,
-                                                                        }),
-                                                                    )
-                                                                }
-                                                                className="h-8 w-28 rounded-lg border-[#dce4da] text-right text-xs"
-                                                            />
-                                                            <span className="min-w-[96px] font-bold text-[#17241b]">
-                                                                {formatRupiah(
-                                                                    estTotal,
-                                                                )}
-                                                            </span>
-                                                        </div>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            disabled={busy}
+                                                            aria-label={`Hapus ${item.nama_bahan} dari draft`}
+                                                            onClick={() =>
+                                                                setConfirmDeleteRec(
+                                                                    item,
+                                                                )
+                                                            }
+                                                            className="h-8 rounded-lg px-2 text-xs text-[#c93b2b] hover:bg-[#fdeceb]"
+                                                        >
+                                                            <Trash2 className="size-3.5" />
+                                                        </Button>
                                                     </td>
                                                 </tr>
                                             );
@@ -956,10 +1045,10 @@ export default function PurchasingPage() {
 
                                         {recommendations.length === 0 && (
                                             <tr>
-                                                <td colSpan={6}>
+                                                <td colSpan={4}>
                                                     <EmptyState
                                                         title="Belum ada rekomendasi pembelian"
-                                                        description="Tambahkan rekomendasi bahan baku berdasarkan hasil prediksi menu dengan menekan tombol + Buat Plan di atas."
+                                                        description="Tambahkan rekomendasi bahan baku berdasarkan hasil prediksi menu dengan menekan tombol + Tambah Bahan di atas."
                                                     />
                                                 </td>
                                             </tr>
@@ -968,26 +1057,76 @@ export default function PurchasingPage() {
                                 </table>
                             </div>
 
-                            {/* Footer Action Bar matching Reference Panel 5 */}
+                            {confirmDeleteRec && (
+                                <div className="border-t border-[#f3d4d0] bg-[#fef6f5] px-5 py-3.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <p className="text-xs font-medium text-[#8f261b]">
+                                            Hapus{' '}
+                                            <strong>
+                                                {confirmDeleteRec.nama_bahan}
+                                            </strong>{' '}
+                                            (
+                                            {formatIdNumber(
+                                                confirmDeleteRec.jumlah_disarankan,
+                                            )}{' '}
+                                            {confirmDeleteRec.satuan}) dari
+                                            daftar draft Purchase Plan?
+                                        </p>
+                                        <div className="flex items-center gap-2">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    setConfirmDeleteRec(null)
+                                                }
+                                                className="h-8 rounded-lg text-xs"
+                                            >
+                                                Batal
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    void deleteDraftRecommendation(
+                                                        confirmDeleteRec,
+                                                    )
+                                                }
+                                                className="h-8 rounded-lg bg-[#c93b2b] text-xs font-semibold text-white hover:bg-[#a62d20]"
+                                            >
+                                                Ya, Hapus
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Footer Action Bar */}
                             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#edf1ec] bg-[#fafcfa] px-5 py-4">
-                                <span className="text-sm font-medium text-[#4d5f53]">
-                                    {selectedRecommendations.length} item
-                                    dipilih
-                                </span>
-                                <div className="flex flex-wrap items-center gap-4">
-                                    <span className="text-sm text-[#4d5f53]">
-                                        Total Estimasi:{' '}
-                                        <strong className="text-base text-[#142319]">
-                                            {formatRupiah(
-                                                totalSelectedEstimate,
-                                            )}
+                                <div className="space-y-0.5">
+                                    <span className="text-sm font-medium text-[#4d5f53]">
+                                        {selectedRecommendations.length} item
+                                        dipilih · Periode:{' '}
+                                        <strong className="text-[#142319]">
+                                            {dateRangeLabel}
                                         </strong>
                                     </span>
+                                    {!isPeriodValid && (
+                                        <p className="text-xs font-medium text-[#c93b2b]">
+                                            Tanggal mulai tidak boleh lebih
+                                            besar dari tanggal berakhir.
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-4">
                                     {canManage && (
                                         <Button
                                             type="button"
                                             disabled={
                                                 busy ||
+                                                !isPeriodValid ||
                                                 selectedRecommendations.length ===
                                                     0
                                             }
@@ -1005,107 +1144,419 @@ export default function PurchasingPage() {
                 )}
 
                 {/* ====================================================== */}
-                {/* TAB 2: DAFTAR PURCHASE PLAN & PERSETUJUAN MANAGER      */}
+                {/* TAB 2: DAFTAR PURCHASE PLAN (MANAGER EDIT / READ-ONLY) */}
                 {/* ====================================================== */}
                 {activeTab === 'approvals' && (
                     <section className="frs-panel overflow-hidden">
                         <div className="border-b border-[#edf1ec] px-5 py-4">
                             <h2 className="text-base font-bold text-[#17241b]">
-                                Daftar Purchase Plan & Persetujuan
+                                Daftar Purchase Plan
                             </h2>
                             <p className="text-xs text-[#647569]">
-                                Manager dapat menyetujui atau menolak purchase
-                                plan yang diajukan oleh Purchasing Staff
+                                {canManage
+                                    ? 'Manager dapat melihat dan mengedit Purchase Plan; perubahan akan langsung diberitahukan ke Purchasing Staff.'
+                                    : 'Tampilan read-only daftar Purchase Plan yang telah disetujui Manager beserta detail bahan baku, periode, dan status.'}
                             </p>
                         </div>
                         <div className="divide-y divide-[#edf1ec]">
-                            {plans.map((plan) => (
-                                <div
-                                    key={plan.id}
-                                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
-                                >
-                                    <div>
-                                        <p className="text-sm font-bold text-[#17241b]">
-                                            Purchase Plan #{plan.id}
-                                        </p>
-                                        <p className="mt-0.5 text-xs text-[#647569]">
-                                            Evaluasi{' '}
-                                            {formatIdDate(
-                                                plan.tanggal_evaluasi,
-                                            )}{' '}
-                                            · Periode{' '}
-                                            {formatIdDate(plan.periode_mulai)} –{' '}
-                                            {formatIdDate(plan.periode_selesai)}
-                                        </p>
-                                        {plan.alasan_penolakan && (
-                                            <p className="mt-1 text-xs text-[#c93b2b]">
-                                                Alasan penolakan:{' '}
-                                                {plan.alasan_penolakan}
-                                            </p>
-                                        )}
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span
-                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                                planStatusTone[plan.status] ??
-                                                'bg-muted text-muted-foreground'
-                                            }`}
-                                        >
-                                            {plan.status}
-                                        </span>
-                                        {canManage &&
-                                            plan.status === 'MENUNGGU' && (
-                                                <>
-                                                    <Input
-                                                        type="date"
-                                                        min={todayDate}
-                                                        aria-label={`Tanggal beli untuk Purchase Plan #${plan.id}`}
-                                                        value={resolvedApprovalDate(
-                                                            plan,
+                            {plans.map((plan) => {
+                                const isEditing = editingPlanId === plan.id;
+                                const isActivePlan = plan.is_active !== false;
+
+                                return (
+                                    <div
+                                        key={plan.id}
+                                        className="space-y-3 px-5 py-4"
+                                    >
+                                        <div className="flex flex-wrap items-center justify-between gap-4">
+                                            <div>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <p className="text-sm font-bold text-[#17241b]">
+                                                        Purchase Plan #{plan.id}
+                                                    </p>
+                                                    <span
+                                                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                            isActivePlan
+                                                                ? 'bg-[#e8f4e7] text-[#1f5a37]'
+                                                                : 'bg-[#eef1ee] text-[#5d6e63]'
+                                                        }`}
+                                                    >
+                                                        {isActivePlan
+                                                            ? 'Aktif'
+                                                            : 'Nonaktif (Riwayat)'}
+                                                    </span>
+                                                </div>
+                                                <p className="mt-0.5 text-xs text-[#647569]">
+                                                    Periode{' '}
+                                                    {formatIdDate(
+                                                        plan.periode_mulai,
+                                                    )}{' '}
+                                                    –{' '}
+                                                    {formatIdDate(
+                                                        plan.periode_selesai,
+                                                    )}{' '}
+                                                    · Evaluasi{' '}
+                                                    {formatIdDate(
+                                                        plan.tanggal_evaluasi,
+                                                    )}
+                                                </p>
+                                                {plan.alasan_penolakan && (
+                                                    <p className="mt-1 text-xs text-[#c93b2b]">
+                                                        Alasan penolakan:{' '}
+                                                        {plan.alasan_penolakan}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span
+                                                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                        planStatusTone[
+                                                            plan.status
+                                                        ] ??
+                                                        'bg-muted text-muted-foreground'
+                                                    }`}
+                                                >
+                                                    {plan.status}
+                                                </span>
+                                                {canManage && !isEditing && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            startEditPlan(plan)
+                                                        }
+                                                        className="h-8 rounded-lg border-[#dce4da] text-xs font-semibold"
+                                                    >
+                                                        <Pencil className="size-3.5" />
+                                                        Edit Plan
+                                                    </Button>
+                                                )}
+                                                {canManage &&
+                                                    plan.status ===
+                                                        'MENUNGGU' && (
+                                                        <>
+                                                            <Input
+                                                                type="date"
+                                                                min={todayDate}
+                                                                aria-label={`Tanggal beli untuk Purchase Plan #${plan.id}`}
+                                                                value={resolvedApprovalDate(
+                                                                    plan,
+                                                                )}
+                                                                onChange={(e) =>
+                                                                    setApprovalDates(
+                                                                        (
+                                                                            prev,
+                                                                        ) => ({
+                                                                            ...prev,
+                                                                            [plan.id]:
+                                                                                e
+                                                                                    .target
+                                                                                    .value,
+                                                                        }),
+                                                                    )
+                                                                }
+                                                                className="h-8 w-36 rounded-lg border-[#dce4da] bg-white text-xs"
+                                                            />
+                                                            <Button
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    void decide(
+                                                                        plan,
+                                                                        'approve',
+                                                                    )
+                                                                }
+                                                                className="h-8 rounded-lg bg-[#1f5a37] text-xs font-semibold text-white hover:bg-[#17462a]"
+                                                            >
+                                                                <Check className="size-3.5" />
+                                                                Setujui
+                                                            </Button>
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() =>
+                                                                    void decide(
+                                                                        plan,
+                                                                        'reject',
+                                                                    )
+                                                                }
+                                                                className="h-8 rounded-lg border-[#dce4da] text-xs text-[#c93b2b] hover:bg-[#fdeceb]"
+                                                            >
+                                                                Tolak
+                                                            </Button>
+                                                        </>
+                                                    )}
+                                            </div>
+                                        </div>
+
+                                        {/* Detail Bahan Baku (Read-only view) */}
+                                        {!isEditing &&
+                                            plan.recommendations &&
+                                            plan.recommendations.length > 0 && (
+                                                <div className="rounded-xl border border-[#edf1ec] bg-[#fafcfa] p-3">
+                                                    <div className="grid gap-1.5 sm:grid-cols-2">
+                                                        {plan.recommendations.map(
+                                                            (item, idx) => (
+                                                                <div
+                                                                    key={
+                                                                        item.recommendation_id ??
+                                                                        `${plan.id}-${idx}`
+                                                                    }
+                                                                    className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-xs"
+                                                                >
+                                                                    <span className="font-medium text-[#17241b]">
+                                                                        {
+                                                                            item.nama_bahan
+                                                                        }
+                                                                    </span>
+                                                                    <span className="font-bold text-[#1f5a37]">
+                                                                        {formatIdNumber(
+                                                                            item.jumlah_disetujui ??
+                                                                                item.jumlah_disarankan,
+                                                                        )}{' '}
+                                                                        {
+                                                                            item.satuan
+                                                                        }
+                                                                    </span>
+                                                                </div>
+                                                            ),
                                                         )}
-                                                        onChange={(e) =>
-                                                            setApprovalDates(
-                                                                (prev) => ({
-                                                                    ...prev,
-                                                                    [plan.id]:
-                                                                        e.target
-                                                                            .value,
-                                                                }),
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                        {/* Inline Edit Form (Manager Only) */}
+                                        {canManage && isEditing && (
+                                            <div className="space-y-3 rounded-xl border border-[#cfe0cf] bg-[#f7faf7] p-4">
+                                                <div className="grid gap-3 sm:grid-cols-2">
+                                                    <label className="frs-field-label">
+                                                        Tanggal Mulai Periode
+                                                        <Input
+                                                            type="date"
+                                                            value={
+                                                                editStartDate
+                                                            }
+                                                            onChange={(e) =>
+                                                                setEditStartDate(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            className="h-9 rounded-lg border-[#dce4da] bg-white text-xs"
+                                                        />
+                                                    </label>
+                                                    <label className="frs-field-label">
+                                                        Tanggal Berakhir Periode
+                                                        <Input
+                                                            type="date"
+                                                            min={editStartDate}
+                                                            value={editEndDate}
+                                                            onChange={(e) =>
+                                                                setEditEndDate(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            className="h-9 rounded-lg border-[#dce4da] bg-white text-xs"
+                                                        />
+                                                    </label>
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <p className="text-xs font-semibold text-[#2a3b30]">
+                                                        Daftar Bahan Baku
+                                                    </p>
+                                                    {editItems.map(
+                                                        (item, index) => (
+                                                            <div
+                                                                key={`${item.ingredient_id}-${index}`}
+                                                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e3eae2] bg-white px-3 py-2"
+                                                            >
+                                                                <span className="text-xs font-semibold text-[#17241b]">
+                                                                    {
+                                                                        item.nama_bahan
+                                                                    }{' '}
+                                                                    (
+                                                                    {
+                                                                        item.satuan
+                                                                    }
+                                                                    )
+                                                                </span>
+                                                                <div className="flex items-center gap-2">
+                                                                    <Input
+                                                                        type="number"
+                                                                        min="0.0001"
+                                                                        step="any"
+                                                                        value={
+                                                                            item.jumlah_disarankan
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            setEditItems(
+                                                                                (
+                                                                                    prev,
+                                                                                ) =>
+                                                                                    prev.map(
+                                                                                        (
+                                                                                            row,
+                                                                                            i,
+                                                                                        ) =>
+                                                                                            i ===
+                                                                                            index
+                                                                                                ? {
+                                                                                                      ...row,
+                                                                                                      jumlah_disarankan:
+                                                                                                          e
+                                                                                                              .target
+                                                                                                              .value,
+                                                                                                  }
+                                                                                                : row,
+                                                                                    ),
+                                                                            )
+                                                                        }
+                                                                        className="h-8 w-28 rounded-lg border-[#dce4da] text-right text-xs"
+                                                                    />
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                        disabled={
+                                                                            editItems.length <=
+                                                                            1
+                                                                        }
+                                                                        onClick={() =>
+                                                                            setEditItems(
+                                                                                (
+                                                                                    prev,
+                                                                                ) =>
+                                                                                    prev.filter(
+                                                                                        (
+                                                                                            _,
+                                                                                            i,
+                                                                                        ) =>
+                                                                                            i !==
+                                                                                            index,
+                                                                                    ),
+                                                                            )
+                                                                        }
+                                                                        className="h-8 rounded-lg px-2 text-xs text-[#c93b2b] hover:bg-[#fdeceb]"
+                                                                    >
+                                                                        <Trash2 className="size-3.5" />
+                                                                    </Button>
+                                                                </div>
+                                                            </div>
+                                                        ),
+                                                    )}
+                                                </div>
+
+                                                <div className="flex flex-wrap items-end gap-2 border-t border-[#e3eae2] pt-3">
+                                                    <label className="frs-field-label min-w-[180px] flex-1">
+                                                        Tambah Bahan Baku
+                                                        <select
+                                                            className="frs-select h-9 text-xs"
+                                                            value={
+                                                                newEditIngredientId
+                                                            }
+                                                            onChange={(e) =>
+                                                                setNewEditIngredientId(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                        >
+                                                            <option value="">
+                                                                Pilih bahan
+                                                            </option>
+                                                            {ingredients.map(
+                                                                (ing) => (
+                                                                    <option
+                                                                        key={
+                                                                            ing.ingredient_id
+                                                                        }
+                                                                        value={
+                                                                            ing.ingredient_id
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            ing.nama_bahan
+                                                                        }{' '}
+                                                                        (
+                                                                        {
+                                                                            ing.satuan
+                                                                        }
+                                                                        )
+                                                                    </option>
+                                                                ),
+                                                            )}
+                                                        </select>
+                                                    </label>
+                                                    <label className="frs-field-label w-28">
+                                                        Jumlah
+                                                        <Input
+                                                            type="number"
+                                                            min="0.0001"
+                                                            step="any"
+                                                            placeholder="0"
+                                                            value={newEditQty}
+                                                            onChange={(e) =>
+                                                                setNewEditQty(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            className="h-9 rounded-lg border-[#dce4da] bg-white text-xs"
+                                                        />
+                                                    </label>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={
+                                                            addIngredientToEditPlan
+                                                        }
+                                                        className="h-9 rounded-lg border-[#dce4da] bg-white text-xs font-semibold"
+                                                    >
+                                                        <Plus className="size-3.5" />
+                                                        Tambah
+                                                    </Button>
+                                                </div>
+
+                                                <div className="flex items-center justify-end gap-2 pt-2">
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={busy}
+                                                        onClick={() =>
+                                                            setEditingPlanId(
+                                                                null,
                                                             )
                                                         }
-                                                        className="h-8 w-36 rounded-lg border-[#dce4da] bg-white text-xs"
-                                                    />
+                                                        className="h-8 rounded-lg text-xs"
+                                                    >
+                                                        Batal
+                                                    </Button>
                                                     <Button
+                                                        type="button"
                                                         size="sm"
+                                                        disabled={busy}
                                                         onClick={() =>
-                                                            void decide(
-                                                                plan,
-                                                                'approve',
+                                                            void saveEditPlan(
+                                                                plan.id,
                                                             )
                                                         }
                                                         className="h-8 rounded-lg bg-[#1f5a37] text-xs font-semibold text-white hover:bg-[#17462a]"
                                                     >
-                                                        <Check className="size-3.5" />
-                                                        Setujui
+                                                        <Save className="size-3.5" />
+                                                        Simpan Perubahan
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() =>
-                                                            void decide(
-                                                                plan,
-                                                                'reject',
-                                                            )
-                                                        }
-                                                        className="h-8 rounded-lg border-[#dce4da] text-xs text-[#c93b2b] hover:bg-[#fdeceb]"
-                                                    >
-                                                        Tolak
-                                                    </Button>
-                                                </>
-                                            )}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                             {plans.length === 0 && (
                                 <EmptyState
                                     title={

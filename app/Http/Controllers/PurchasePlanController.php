@@ -17,12 +17,37 @@ class PurchasePlanController extends Controller
     {
         $this->authorizeRoles($request, Role::PURCHASING_STAFF, Role::MANAGER);
 
-        $query = DB::table('purchase_plans')->orderByDesc('tanggal_evaluasi');
+        $query = DB::table('purchase_plans')->orderByDesc('id');
         if ($request->user()->hasRole(Role::PURCHASING_STAFF)) {
             $query->where('status', 'DISETUJUI');
         }
 
-        return response()->json($query->paginate(20));
+        $paginator = $query->paginate(20);
+        $planIds = collect($paginator->items())->pluck('id')->all();
+
+        $recommendationsByPlan = $planIds === []
+            ? collect()
+            : DB::table('purchase_recommendations')
+                ->join('ingredients', 'ingredients.ingredient_id', '=', 'purchase_recommendations.ingredient_id')
+                ->whereIn('purchase_plan_id', $planIds)
+                ->get([
+                    'purchase_recommendations.recommendation_id',
+                    'purchase_recommendations.purchase_plan_id',
+                    'purchase_recommendations.ingredient_id',
+                    'purchase_recommendations.jumlah_disarankan',
+                    'purchase_recommendations.jumlah_disetujui',
+                    'ingredients.nama_bahan',
+                    'ingredients.satuan',
+                ])
+                ->groupBy('purchase_plan_id');
+
+        $paginator->getCollection()->transform(function (\stdClass $plan) use ($recommendationsByPlan): \stdClass {
+            $plan->recommendations = $recommendationsByPlan->get($plan->id, collect())->values()->all();
+
+            return $plan;
+        });
+
+        return response()->json($paginator);
     }
 
     public function show(Request $request, int $planId): JsonResponse
@@ -60,6 +85,49 @@ class PurchasePlanController extends Controller
         }
 
         return response()->json(DB::table('purchase_plans')->where('id', $plan->id)->first(), 201);
+    }
+
+    public function update(Request $request, int $planId): JsonResponse
+    {
+        $this->authorizeRoles($request, Role::MANAGER);
+        $data = $request->validate([
+            'periode_mulai' => ['required', 'date'],
+            'periode_selesai' => ['required', 'date', 'after_or_equal:periode_mulai'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.recommendation_id' => ['nullable', 'string'],
+            'items.*.ingredient_id' => ['required', 'string', 'exists:ingredients,ingredient_id'],
+            'items.*.jumlah_disarankan' => ['required', 'numeric', 'min:0.0001'],
+        ]);
+
+        $plan = PurchasePlan::query()->findOrFail($planId);
+        try {
+            $plan->perbaruiPlan(
+                [
+                    'periode_mulai' => (string) $data['periode_mulai'],
+                    'periode_selesai' => (string) $data['periode_selesai'],
+                ],
+                $data['items'],
+                $request->user(),
+            );
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['items' => $exception->getMessage()]);
+        }
+
+        $updated = DB::table('purchase_plans')->where('id', $planId)->first();
+        $updated->recommendations = DB::table('purchase_recommendations')
+            ->join('ingredients', 'ingredients.ingredient_id', '=', 'purchase_recommendations.ingredient_id')
+            ->where('purchase_plan_id', $planId)
+            ->get([
+                'purchase_recommendations.recommendation_id',
+                'purchase_recommendations.purchase_plan_id',
+                'purchase_recommendations.ingredient_id',
+                'purchase_recommendations.jumlah_disarankan',
+                'purchase_recommendations.jumlah_disetujui',
+                'ingredients.nama_bahan',
+                'ingredients.satuan',
+            ]);
+
+        return response()->json($updated);
     }
 
     public function approve(Request $request, int $planId): JsonResponse

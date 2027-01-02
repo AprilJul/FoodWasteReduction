@@ -8,7 +8,6 @@ import {
     Boxes,
     Calendar,
     CalendarClock,
-    CheckCircle2,
     ClipboardList,
     FileBarChart2,
     Gauge,
@@ -66,7 +65,6 @@ type Recommendation = {
     stok_layak_pakai: string;
     jumlah_disarankan: string;
     tanggal_evaluasi: string;
-    estimasi_biaya: number;
 };
 
 type TopWasteMenu = {
@@ -151,7 +149,7 @@ export default function Dashboard({
     chartSeries,
     chartSummary,
     topWasteMenus,
-    notifications: initialNotifications,
+    notifications,
 }: Props) {
     const page = usePage();
     const { auth } = page.props;
@@ -165,7 +163,6 @@ export default function Dashboard({
     const [periodMode, setPeriodMode] = useState<'bulanan' | 'mingguan'>(
         'bulanan',
     );
-    const [notifications, setNotifications] = useState(initialNotifications);
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
 
@@ -237,19 +234,6 @@ export default function Dashboard({
             setError(errorMessage(reason));
         } finally {
             setBusyWaste(false);
-        }
-    }
-
-    async function markNotificationRead(id: number) {
-        try {
-            await frsApi(`/api/notifications/${id}/read`, { method: 'PATCH' });
-            setNotifications((prev) =>
-                prev.map((item) =>
-                    item.id === id ? { ...item, sudah_dibaca: true } : item,
-                ),
-            );
-        } catch (reason) {
-            setError(errorMessage(reason));
         }
     }
 
@@ -326,14 +310,6 @@ export default function Dashboard({
                             value={`${formatIdNumber(summary.wasteToday)} kg`}
                         />
                     </section>
-
-                    {/* Notifications section when opened from sidebar */}
-                    {queryTab === 'notifications' && (
-                        <NotificationsCard
-                            items={notifications}
-                            onMarkRead={markNotificationRead}
-                        />
-                    )}
 
                     {/* Main 2-column Grid matching Reference Panel 6 */}
                     <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
@@ -713,10 +689,7 @@ export default function Dashboard({
                     </section>
 
                     {notifications.length > 0 && (
-                        <NotificationsCard
-                            items={notifications}
-                            onMarkRead={markNotificationRead}
-                        />
+                        <NotificationsCard items={notifications} />
                     )}
                 </div>
             </>
@@ -825,10 +798,6 @@ export default function Dashboard({
         );
         const totalPredictedPortions = displayedChart.reduce(
             (sum, row) => sum + Number(row.prediksi),
-            0,
-        );
-        const totalRecommendationCost = recommendations.reduce(
-            (sum, item) => sum + Number(item.estimasi_biaya ?? 0),
             0,
         );
 
@@ -1127,9 +1096,6 @@ export default function Dashboard({
                                 <h3 className="text-sm font-bold text-[#17241b]">
                                     Ringkasan Rekomendasi Pengadaan
                                 </h3>
-                                <span className="text-xs font-semibold text-[#1f5a37]">
-                                    Est. {formatRupiah(totalRecommendationCost)}
-                                </span>
                             </div>
                             <div className="divide-y divide-[#edf1ec]">
                                 {recommendations.map((item) => (
@@ -1213,14 +1179,6 @@ export default function Dashboard({
 
                 <Notice message={notice} />
                 <Notice message={error} tone="error" />
-
-                {/* Manager Notifications (prominent when opened via ?tab=notifications) */}
-                {queryTab === 'notifications' && (
-                    <NotificationsCard
-                        items={notifications}
-                        onMarkRead={markNotificationRead}
-                    />
-                )}
 
                 <PasswordResetRequestsPanel
                     onFeedback={(msg, tone) => {
@@ -1545,13 +1503,6 @@ export default function Dashboard({
                         </div>
                     </article>
                 </section>
-                {/* Manager Notifications summary on default dashboard when notifications exist */}
-                {queryTab !== 'notifications' && notifications.length > 0 && (
-                    <NotificationsCard
-                        items={notifications}
-                        onMarkRead={markNotificationRead}
-                    />
-                )}
             </div>
         </>
     );
@@ -1637,13 +1588,7 @@ function KitchenKpiCard({
     );
 }
 
-function NotificationsCard({
-    items,
-    onMarkRead,
-}: {
-    items: NotificationItem[];
-    onMarkRead: (id: number) => Promise<void>;
-}) {
+function NotificationsCard({ items }: { items: NotificationItem[] }) {
     return (
         <section className="frs-panel overflow-hidden">
             <div className="flex items-center gap-2.5 border-b border-[#edf1ec] px-5 py-4">
@@ -1656,26 +1601,11 @@ function NotificationsCard({
                 {items.map((item) => (
                     <div
                         key={item.id}
-                        className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm ${
+                        className={`px-5 py-3.5 text-sm ${
                             item.sudah_dibaca ? 'bg-white' : 'bg-[#f4f9f3]'
                         }`}
                     >
                         <p className="text-[#1e2d24]">{item.pesan}</p>
-                        {item.sudah_dibaca ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-[#75877b]">
-                                <CheckCircle2 className="size-3.5" />
-                                Dibaca
-                            </span>
-                        ) : (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => void onMarkRead(item.id)}
-                                className="h-8 rounded-lg text-xs"
-                            >
-                                Tandai dibaca
-                            </Button>
-                        )}
                     </div>
                 ))}
                 {items.length === 0 && (

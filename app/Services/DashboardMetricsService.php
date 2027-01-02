@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\Role;
+use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 
@@ -206,14 +208,6 @@ class DashboardMetricsService
             ->values()
             ->all();
 
-        // Latest unit prices per ingredient for purchase cost estimates
-        $latestUnitPrices = DB::table('purchase_details')
-            ->whereNotNull('harga_satuan')
-            ->orderByDesc('created_at')
-            ->get(['ingredient_id', 'harga_satuan'])
-            ->unique('ingredient_id')
-            ->pluck('harga_satuan', 'ingredient_id');
-
         $recommendations = DB::table('purchase_recommendations')
             ->join('ingredients', 'ingredients.ingredient_id', '=', 'purchase_recommendations.ingredient_id')
             ->orderByDesc('tanggal_evaluasi')
@@ -229,9 +223,7 @@ class DashboardMetricsService
                 'jumlah_disarankan',
                 'tanggal_evaluasi',
             ])
-            ->map(function ($row) use ($latestUnitPrices) {
-                $unitPrice = (float) ($latestUnitPrices[$row->ingredient_id] ?? 0);
-
+            ->map(function ($row) {
                 return [
                     'recommendation_id' => (string) $row->recommendation_id,
                     'ingredient_id' => (string) $row->ingredient_id,
@@ -242,7 +234,6 @@ class DashboardMetricsService
                     'stok_layak_pakai' => (string) $row->stok_layak_pakai,
                     'jumlah_disarankan' => (string) $row->jumlah_disarankan,
                     'tanggal_evaluasi' => (string) $row->tanggal_evaluasi,
-                    'estimasi_biaya' => round((float) $row->jumlah_disarankan * $unitPrice, 0),
                 ];
             })
             ->values()
@@ -264,12 +255,14 @@ class DashboardMetricsService
 
         $approvedPlans = DB::table('purchase_plans')
             ->where('status', 'DISETUJUI')
+            ->orderByDesc('is_active')
             ->orderByDesc('tanggal_beli_disetujui')
             ->orderByDesc('id')
             ->limit(10)
             ->get([
                 'id',
                 'status',
+                'is_active',
                 'tanggal_evaluasi',
                 'periode_mulai',
                 'periode_selesai',
@@ -277,11 +270,13 @@ class DashboardMetricsService
                 'tanggal_beli_disetujui',
             ]);
 
-        $notifications = DB::table('user_notifications')
-            ->where('penerima_id', $user?->getAuthIdentifier())
-            ->orderByDesc('created_at')
-            ->limit(10)
-            ->get(['id', 'pesan', 'sudah_dibaca', 'created_at']);
+        $notifications = $user instanceof User && $user->hasRole(Role::PURCHASING_STAFF)
+            ? DB::table('user_notifications')
+                ->where('penerima_id', $user->getAuthIdentifier())
+                ->orderByDesc('created_at')
+                ->limit(10)
+                ->get(['id', 'pesan', 'sudah_dibaca', 'created_at'])
+            : collect();
 
         return [
             'summary' => [

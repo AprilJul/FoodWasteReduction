@@ -1,6 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    Bell,
     Boxes,
     CalendarClock,
     ClipboardList,
@@ -134,11 +133,6 @@ export function AppSidebar() {
                           title: 'Manajemen Pengguna',
                           href: '/dashboard?tab=users',
                           icon: Users,
-                      },
-                      {
-                          title: 'Notifikasi',
-                          href: '/dashboard?tab=notifications',
-                          icon: Bell,
                       },
                   ];
 

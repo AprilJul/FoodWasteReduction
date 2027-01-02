@@ -197,6 +197,7 @@ test('SpecialDay, MenuPrediction, PurchaseSchedule, PurchasePlan, PurchaseRecomm
     expect($recommendation->hitungSelisihRelatif())->toBe(10.0)
         ->and($plan->isTanpaRevisiBesar())->toBeTrue();
 
+    User::factory()->create(['role' => Role::PURCHASING_STAFF]);
     $plan->setujui($manager, today()->addDays(2));
     expect($plan->fresh()?->status)->toBe(PurchasePlanStatus::DISETUJUI);
 

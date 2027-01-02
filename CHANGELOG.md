@@ -383,3 +383,18 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Blocked `DELETE /api/purchase-schedules/{id}` with HTTP `422` in `PurchaseScheduleController::destroy()` when the schedule is still referenced by `purchase_recommendations`, preventing `cascadeOnDelete()` from wiping historical or approved recommendation records (Issue #45).
 - Blocked `DELETE /api/menus/{menuId}/recipes/{recipeDetailId}` with HTTP `422` in `MenuController::deleteRecipe()` when attempting to remove the last recipe ingredient of a menu that still has pending `MENUNGGU` orders (Issue #46).
 - Added regression tests for Issues #45 and #46 in `tests/Feature/BackendBugFixesTest.php`.
+
+## [0.11.0] - 2027-01-02
+
+### Added
+
+- Added `is_active` column migration (`2027_01_02_000001_add_is_active_to_purchase_plans_table.php`) and scheduled Artisan command `purchase-plans:deactivate-expired` (`Asia/Jakarta` / WIB) to automatically deactivate expired Purchase Plans while preserving them as history (CR-003).
+- Added Manager Purchase Plan editing (`PUT`/`PATCH /api/purchase-plans/{planId}`, `PurchasePlan::perbaruiPlan()`) within database transactions with `afterCommit` update notifications (`"Manager telah melakukan pembaruan terhadap purchasing plan #ID"`) sent strictly to `PURCHASING_STAFF` (CR-003).
+- Added `DELETE /api/recommendations/{recommendationId}` (`PurchaseRecommendationController::destroy()`) with confirmation UI for Manager to remove draft ingredients before saving a Purchase Plan (CR-003).
+- Added feature tests for CR-002 and CR-003 in `tests/Feature/NotificationRbacTest.php` and `tests/Feature/PurchasePlanChangeRequestTest.php`.
+
+### Changed
+
+- Restricted in-app notifications (`NotificationController`, `DashboardMetricsService`, `PurchasePlan`, `app-sidebar.tsx`, `dashboard.tsx`) strictly to `PURCHASING_STAFF`, removing notification triggers, endpoints, and UI panels from `MANAGER`, `KITCHEN_STAFF`, and `KASIR` roles (CR-002).
+- Replaced preset period dropdowns with flexible calendar date pickers (`periode_mulai` ≤ `periode_selesai`), removed all AI recommendation cost estimates, enabled auto-approval on Purchase Plan creation, and enforced read-only Purchasing Staff access on `resources/js/pages/frs/purchasing.tsx` (CR-003).
+- Removed the read-acknowledgement button from the notifications panel in `resources/js/pages/dashboard.tsx` while keeping backend read-tracking intact (CR-003).

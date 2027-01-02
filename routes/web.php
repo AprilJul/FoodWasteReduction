@@ -80,11 +80,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('purchase-plans', [PurchasePlanController::class, 'index'])->name('purchase-plans.index');
         Route::post('purchase-plans', [PurchasePlanController::class, 'store'])->name('purchase-plans.store');
         Route::get('purchase-plans/{planId}', [PurchasePlanController::class, 'show'])->name('purchase-plans.show');
+        Route::put('purchase-plans/{planId}', [PurchasePlanController::class, 'update'])->name('purchase-plans.update');
+        Route::patch('purchase-plans/{planId}', [PurchasePlanController::class, 'update'])->name('purchase-plans.patch');
         Route::post('purchase-plans/{planId}/approve', [PurchasePlanController::class, 'approve'])->name('purchase-plans.approve');
         Route::post('purchase-plans/{planId}/reject', [PurchasePlanController::class, 'reject'])->name('purchase-plans.reject');
         Route::patch('purchase-plans/{planId}/purchase-date', [PurchasePlanController::class, 'changePurchaseDate'])->name('purchase-plans.purchase-date');
         Route::get('purchase-plans/{planId}/revision-check', [PurchasePlanController::class, 'withoutMajorRevision'])->name('purchase-plans.revision-check');
         Route::post('recommendations', [PurchaseRecommendationController::class, 'store'])->name('recommendations.store');
+        Route::delete('recommendations/{recommendationId}', [PurchaseRecommendationController::class, 'destroy'])->name('recommendations.destroy');
         Route::patch('recommendations/{recommendationId}/approved-quantity', [PurchaseRecommendationController::class, 'updateApprovedQuantity'])->name('recommendations.approved-quantity');
         Route::get('recommendations', [PurchaseRecommendationController::class, 'index'])->name('recommendations.index');
         Route::get('recommendations/{recommendationId}/relative-difference', [PurchaseRecommendationController::class, 'relativeDifference'])->name('recommendations.relative-difference');

@@ -66,4 +66,19 @@ class PurchaseRecommendationController extends Controller
 
         return response()->json(['recommendation_id' => $recommendationId, 'selisih_relatif_persen' => $difference]);
     }
+
+    public function destroy(Request $request, string $recommendationId): JsonResponse
+    {
+        $this->authorizeRoles($request, Role::MANAGER);
+        $recommendation = PurchaseRecommendation::query()->findOrFail($recommendationId);
+        if ($recommendation->purchase_plan_id !== null) {
+            throw ValidationException::withMessages([
+                'recommendation_id' => 'Rekomendasi yang sudah terikat pada purchase plan tidak dapat dihapus melalui endpoint ini.',
+            ]);
+        }
+
+        $recommendation->delete();
+
+        return response()->json(['deleted' => true, 'recommendation_id' => $recommendationId]);
+    }
 }
