@@ -7,6 +7,7 @@ import {
     Plus,
     Send,
     ShoppingCart,
+    Trash2,
     Truck,
     X,
 } from 'lucide-react';
@@ -80,7 +81,12 @@ type PurchaseRecord = {
 
 type PageData<T> = { data: T[] };
 
-type PurchasingTab = 'plan' | 'approvals' | 'purchases' | 'suppliers';
+type PurchasingTab =
+    | 'plan'
+    | 'approvals'
+    | 'schedules'
+    | 'purchases'
+    | 'suppliers';
 
 const planStatusTone: Record<string, string> = {
     MENUNGGU: 'bg-[#fef3e2] text-[#b45309]',
@@ -107,6 +113,7 @@ export default function PurchasingPage() {
                 return 'approvals';
             }
             if (tab === 'plans') return 'approvals';
+            if (tab === 'schedules') return 'schedules';
             return 'plan';
         },
         [isPurchasingStaff],
@@ -139,6 +146,10 @@ export default function PurchasingPage() {
     const [leadTime, setLeadTime] = useState('1');
     const [contact, setContact] = useState('');
     const [day, setDay] = useState('SENIN');
+    const [cycleDays, setCycleDays] = useState('');
+    const [approvalDates, setApprovalDates] = useState<Record<number, string>>(
+        {},
+    );
     const [selectedRecommendations, setSelectedRecommendations] = useState<
         string[]
     >([]);
@@ -329,6 +340,20 @@ export default function PurchasingPage() {
         }
     }
 
+    const todayDate = new Date().toISOString().slice(0, 10);
+
+    function resolvedApprovalDate(plan: Plan): string {
+        const chosen = approvalDates[plan.id];
+        if (chosen && chosen >= todayDate) return chosen;
+        if (
+            plan.tanggal_beli_disarankan &&
+            plan.tanggal_beli_disarankan >= todayDate
+        ) {
+            return plan.tanggal_beli_disarankan;
+        }
+        return todayDate;
+    }
+
     async function decide(plan: Plan, action: 'approve' | 'reject') {
         setError('');
         setMessage('');
@@ -338,9 +363,7 @@ export default function PurchasingPage() {
                 body: JSON.stringify(
                     action === 'approve'
                         ? {
-                              tanggal_beli:
-                                  plan.tanggal_beli_disarankan ||
-                                  new Date().toISOString().slice(0, 10),
+                              tanggal_beli: resolvedApprovalDate(plan),
                           }
                         : { alasan: 'Ditolak melalui panel Purchase Plan.' },
                 ),
@@ -358,6 +381,12 @@ export default function PurchasingPage() {
 
     async function createPurchase(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (!planId) {
+            setError(
+                'Pilih Purchase Plan yang sudah disetujui terlebih dahulu.',
+            );
+            return;
+        }
         setBusy(true);
         setError('');
         setMessage('');
@@ -367,7 +396,7 @@ export default function PurchasingPage() {
                 body: JSON.stringify({
                     purchase_id: newFrsId('PUR'),
                     supplier_id: supplierId,
-                    purchase_plan_id: planId ? Number(planId) : null,
+                    purchase_plan_id: Number(planId),
                     tanggal_pembelian: new Date().toISOString().slice(0, 10),
                     details: [
                         {
@@ -422,11 +451,58 @@ export default function PurchasingPage() {
         setError('');
         setMessage('');
         try {
+            const payload: Record<string, unknown> = {
+                hari_pembelian: day,
+                aktif: true,
+            };
+            if (cycleDays.trim() !== '') {
+                payload.panjang_siklus_hari = Number(cycleDays);
+            }
             await frsApi('/api/purchase-schedules', {
                 method: 'POST',
-                body: JSON.stringify({ hari_pembelian: day, aktif: true }),
+                body: JSON.stringify(payload),
             });
+            setCycleDays('');
             setMessage('Jadwal tinjau pembelian berhasil ditambahkan.');
+            await load();
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function toggleScheduleActive(schedule: Schedule) {
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi(`/api/purchase-schedules/${schedule.schedule_id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ aktif: !schedule.aktif }),
+            });
+            setMessage(
+                schedule.aktif
+                    ? `Jadwal ${schedule.hari_pembelian} dinonaktifkan.`
+                    : `Jadwal ${schedule.hari_pembelian} diaktifkan.`,
+            );
+            await load();
+        } catch (reason) {
+            setError(errorMessage(reason));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function deleteSchedule(schedule: Schedule) {
+        setBusy(true);
+        setError('');
+        setMessage('');
+        try {
+            await frsApi(`/api/purchase-schedules/${schedule.schedule_id}`, {
+                method: 'DELETE',
+            });
+            setMessage(`Jadwal ${schedule.hari_pembelian} berhasil dihapus.`);
             await load();
         } catch (reason) {
             setError(errorMessage(reason));
@@ -502,6 +578,11 @@ export default function PurchasingPage() {
                                   id: 'approvals' as const,
                                   label: `Daftar Plan (${pendingPlansCount} menunggu)`,
                                   icon: Check,
+                              },
+                              {
+                                  id: 'schedules' as const,
+                                  label: `Jadwal Pembelian (${schedules.length})`,
+                                  icon: CalendarDays,
                               },
                           ]
                         : [
@@ -975,6 +1056,25 @@ export default function PurchasingPage() {
                                         {canManage &&
                                             plan.status === 'MENUNGGU' && (
                                                 <>
+                                                    <Input
+                                                        type="date"
+                                                        min={todayDate}
+                                                        aria-label={`Tanggal beli untuk Purchase Plan #${plan.id}`}
+                                                        value={resolvedApprovalDate(
+                                                            plan,
+                                                        )}
+                                                        onChange={(e) =>
+                                                            setApprovalDates(
+                                                                (prev) => ({
+                                                                    ...prev,
+                                                                    [plan.id]:
+                                                                        e.target
+                                                                            .value,
+                                                                }),
+                                                            )
+                                                        }
+                                                        className="h-8 w-36 rounded-lg border-[#dce4da] bg-white text-xs"
+                                                    />
                                                     <Button
                                                         size="sm"
                                                         onClick={() =>
@@ -1032,6 +1132,151 @@ export default function PurchasingPage() {
                                             </Button>
                                         ) : undefined
                                     }
+                                />
+                            )}
+                        </div>
+                    </section>
+                )}
+
+                {/* ====================================================== */}
+                {/* TAB 2B: JADWAL TINJAU PEMBELIAN (MANAGER)              */}
+                {/* ====================================================== */}
+                {activeTab === 'schedules' && canManage && (
+                    <section className="frs-panel p-5">
+                        <div className="mb-4 flex items-center gap-2.5">
+                            <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f4e7] text-[#1f5a37]">
+                                <CalendarDays className="size-4" />
+                            </span>
+                            <div>
+                                <h2 className="text-base font-bold text-[#17241b]">
+                                    Jadwal Tinjau Pembelian
+                                </h2>
+                                <p className="text-xs text-[#647569]">
+                                    Atur hari tinjau pembelian (Senin – Minggu)
+                                    dan panjang siklus evaluasi stok
+                                </p>
+                            </div>
+                        </div>
+
+                        <form
+                            onSubmit={createSchedule}
+                            className="grid gap-3 border-b border-[#edf1ec] pb-5 sm:grid-cols-[minmax(0,1fr)_180px_auto]"
+                        >
+                            <label className="frs-field-label">
+                                Hari Pembelian
+                                <select
+                                    className="frs-select"
+                                    value={day}
+                                    onChange={(e) => setDay(e.target.value)}
+                                >
+                                    <option value="SENIN">
+                                        Senin · default siklus 2 hari
+                                    </option>
+                                    <option value="SELASA">
+                                        Selasa · default siklus 2 hari
+                                    </option>
+                                    <option value="RABU">
+                                        Rabu · default siklus 2 hari
+                                    </option>
+                                    <option value="KAMIS">
+                                        Kamis · default siklus 2 hari
+                                    </option>
+                                    <option value="JUMAT">
+                                        Jumat · default siklus 2 hari
+                                    </option>
+                                    <option value="SABTU">
+                                        Sabtu · default siklus 2 hari
+                                    </option>
+                                    <option value="MINGGU">
+                                        Minggu · default siklus 3 hari
+                                    </option>
+                                </select>
+                            </label>
+                            <label className="frs-field-label">
+                                Panjang Siklus (Opsional)
+                                <Input
+                                    type="number"
+                                    min="1"
+                                    max="31"
+                                    placeholder="Default otomatis"
+                                    value={cycleDays}
+                                    onChange={(e) =>
+                                        setCycleDays(e.target.value)
+                                    }
+                                    className="h-10 rounded-xl border-[#dce4da]"
+                                />
+                            </label>
+                            <div className="flex items-end">
+                                <Button
+                                    type="submit"
+                                    disabled={busy}
+                                    className="h-10 w-full rounded-xl bg-[#1f5a37] px-5 text-xs font-semibold text-white hover:bg-[#17462a]"
+                                >
+                                    <Plus className="size-4" />
+                                    Tambah Jadwal
+                                </Button>
+                            </div>
+                        </form>
+
+                        <div className="mt-2 divide-y divide-[#edf1ec]">
+                            {schedules.map((sc) => (
+                                <div
+                                    key={sc.schedule_id}
+                                    className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                                >
+                                    <div>
+                                        <p className="font-semibold text-[#17241b]">
+                                            {sc.hari_pembelian}
+                                        </p>
+                                        <p className="text-xs text-[#647569]">
+                                            Siklus {sc.panjang_siklus_hari} hari
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span
+                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                sc.aktif
+                                                    ? 'bg-[#e8f4e7] text-[#1f5a37]'
+                                                    : 'bg-muted text-muted-foreground'
+                                            }`}
+                                        >
+                                            {sc.aktif ? 'Aktif' : 'Nonaktif'}
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() =>
+                                                void toggleScheduleActive(sc)
+                                            }
+                                            className="h-8 rounded-lg border-[#dce4da] text-xs"
+                                        >
+                                            {sc.aktif
+                                                ? 'Nonaktifkan'
+                                                : 'Aktifkan'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="ghost"
+                                            disabled={busy}
+                                            aria-label={`Hapus jadwal ${sc.hari_pembelian}`}
+                                            onClick={() =>
+                                                void deleteSchedule(sc)
+                                            }
+                                            className="h-8 rounded-lg px-2 text-xs text-[#c93b2b] hover:bg-[#fdeceb]"
+                                        >
+                                            <Trash2 className="size-3.5" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            ))}
+                            {schedules.length === 0 && (
+                                <EmptyState
+                                    compact
+                                    title="Belum ada jadwal tinjau pembelian"
+                                    description="Tambahkan hari tinjau pembelian melalui formulir di atas agar siklus pengadaan bahan baku berjalan teratur."
                                 />
                             )}
                         </div>
@@ -1176,8 +1421,9 @@ export default function PurchasingPage() {
                                     </label>
                                 </div>
                                 <label className="frs-field-label">
-                                    Purchase Plan (Opsional)
+                                    Purchase Plan Disetujui (Wajib)
                                     <select
+                                        required
                                         className="frs-select"
                                         value={planId}
                                         onChange={(e) =>
@@ -1185,7 +1431,7 @@ export default function PurchasingPage() {
                                         }
                                     >
                                         <option value="">
-                                            Tanpa purchase plan
+                                            Pilih purchase plan disetujui
                                         </option>
                                         {plans
                                             .filter(
@@ -1197,13 +1443,23 @@ export default function PurchasingPage() {
                                                 </option>
                                             ))}
                                     </select>
+                                    {plans.filter(
+                                        (p) => p.status === 'DISETUJUI',
+                                    ).length === 0 && (
+                                        <span className="text-[11px] font-normal text-[#b45309]">
+                                            Belum ada Purchase Plan berstatus
+                                            DISETUJUI. Tunggu persetujuan
+                                            Manager terlebih dahulu.
+                                        </span>
+                                    )}
                                 </label>
                                 <Button
                                     type="submit"
                                     disabled={
                                         busy ||
                                         !suppliers.length ||
-                                        !ingredients.length
+                                        !ingredients.length ||
+                                        !planId
                                     }
                                     className="h-11 w-full rounded-xl bg-[#1f5a37] text-sm font-semibold text-white hover:bg-[#17462a]"
                                 >
@@ -1332,48 +1588,6 @@ export default function PurchasingPage() {
                                     </p>
                                 </div>
                             </div>
-
-                            {canManage && (
-                                <form
-                                    onSubmit={createSchedule}
-                                    className="flex gap-2.5 border-b border-[#edf1ec] pb-5"
-                                >
-                                    <select
-                                        className="frs-select flex-1"
-                                        value={day}
-                                        onChange={(e) => setDay(e.target.value)}
-                                    >
-                                        <option value="SENIN">
-                                            Senin · siklus 2 hari
-                                        </option>
-                                        <option value="SELASA">
-                                            Selasa · siklus 2 hari
-                                        </option>
-                                        <option value="RABU">
-                                            Rabu · siklus 2 hari
-                                        </option>
-                                        <option value="KAMIS">
-                                            Kamis · siklus 2 hari
-                                        </option>
-                                        <option value="JUMAT">
-                                            Jumat · siklus 2 hari
-                                        </option>
-                                        <option value="SABTU">
-                                            Sabtu · siklus 2 hari
-                                        </option>
-                                        <option value="MINGGU">
-                                            Minggu · siklus 3 hari
-                                        </option>
-                                    </select>
-                                    <Button
-                                        type="submit"
-                                        disabled={busy}
-                                        className="h-10 rounded-xl bg-[#1f5a37] px-4 text-xs font-semibold text-white hover:bg-[#17462a]"
-                                    >
-                                        Tambah
-                                    </Button>
-                                </form>
-                            )}
 
                             <div className="mt-2 divide-y divide-[#edf1ec]">
                                 {schedules.map((sc) => (

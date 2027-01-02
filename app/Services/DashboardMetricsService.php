@@ -243,6 +243,21 @@ class DashboardMetricsService
                 'inventory_batches.tanggal_kedaluwarsa',
             ]);
 
+        $approvedPlans = DB::table('purchase_plans')
+            ->where('status', 'DISETUJUI')
+            ->orderByDesc('tanggal_beli_disetujui')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get([
+                'id',
+                'status',
+                'tanggal_evaluasi',
+                'periode_mulai',
+                'periode_selesai',
+                'tanggal_beli_disarankan',
+                'tanggal_beli_disetujui',
+            ]);
+
         $notifications = DB::table('user_notifications')
             ->where('penerima_id', $user?->getAuthIdentifier())
             ->orderByDesc('created_at')
@@ -284,6 +299,7 @@ class DashboardMetricsService
                 ]),
             'usableBatches' => $usableBatches,
             'recommendations' => $recommendations,
+            'approvedPlans' => $approvedPlans,
             'chartSeries' => $chartSeries,
             'chartSummary' => $chartSummary,
             'topWasteMenus' => $topWasteMenus,

@@ -352,3 +352,12 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 ### Changed
 
 - Applied global tabular figures (`font-variant-numeric: tabular-nums` and `font-feature-settings: 'tnum' 1`) in `resources/css/app.css` across `html`, `body`, form controls, tables, and SVG elements so all numeric values align consistently throughout the application.
+
+## [0.10.17] - 2027-01-01
+
+### Fixed
+
+- Added a dedicated `Jadwal Pembelian` tab for `MANAGER` in `resources/js/pages/frs/purchasing.tsx` with 7-day schedule creation (`POST`), active-status toggle (`PATCH`), and deletion (`DELETE`), removing the unreachable dead-code schedule form inside the Purchasing Staff suppliers tab (Issue #40).
+- Replaced the unauthorized `Ajukan ke Manager` (`POST /api/purchase-plans`, HTTP 403) panel on the `PURCHASING_STAFF` dashboard in `resources/js/pages/dashboard.tsx` with an `approvedPlans` summary (`Rencana Pembelian Disetujui`) powered by `DashboardMetricsService` linking directly to `/purchasing?tab=purchases` (Issue #41).
+- Marked `Purchase Plan Disetujui` as required in the Purchase Order form in `resources/js/pages/frs/purchasing.tsx` to match `PurchaseController::store()` validation (Issue #42).
+- Added a date picker (`min={today}`) with automatic clamping to at least today on Manager Purchase Plan approvals in `resources/js/pages/frs/purchasing.tsx` so plans with past suggested dates can be approved without HTTP 422 errors (Issue #43).
