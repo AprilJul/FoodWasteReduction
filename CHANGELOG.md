@@ -398,3 +398,9 @@ All notable project changes are recorded here. Versions follow Semantic Versioni
 - Restricted in-app notifications (`NotificationController`, `DashboardMetricsService`, `PurchasePlan`, `app-sidebar.tsx`, `dashboard.tsx`) strictly to `PURCHASING_STAFF`, removing notification triggers, endpoints, and UI panels from `MANAGER`, `KITCHEN_STAFF`, and `KASIR` roles (CR-002).
 - Replaced preset period dropdowns with flexible calendar date pickers (`periode_mulai` ≤ `periode_selesai`), removed all AI recommendation cost estimates, enabled auto-approval on Purchase Plan creation, and enforced read-only Purchasing Staff access on `resources/js/pages/frs/purchasing.tsx` (CR-003).
 - Removed the read-acknowledgement button from the notifications panel in `resources/js/pages/dashboard.tsx` while keeping backend read-tracking intact (CR-003).
+
+## [0.11.1] - 2027-01-02
+
+### Fixed
+
+- Normalized mixed-unit (`g`/`gr`/`gram`/`ml` → `/1000`, `mg` → `/1000000`, `ons` → `/10`) food waste quantities in the `Total Food Waste Tercatat` KPI card in `resources/js/pages/frs/inventory.tsx` to match `DashboardMetricsService` (Issue #47).
